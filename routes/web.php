@@ -1,9 +1,11 @@
 <?php
 
 use App\Models\Salon;
+use App\Models\Participation;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\DB;
 
 Route::get('/', function () {
     return view('welcome');
@@ -54,6 +56,12 @@ Route::post('/salon/{code}/rejoindre', function (Request $request, $code) {
 
 Route::post('/salon', function (Request $request) {
 
+    $utilisateur = $request->user();
+
+    if (!$utilisateur) {
+        return response('Vous devez vous connecter.', 401);
+    }
+
     $request->validate([
         'nom' => 'required|string|max:255',
         'visibilite' => 'required',
@@ -74,12 +82,27 @@ Route::post('/salon', function (Request $request) {
         $motDePasse = Hash::make($request->mot_de_passe);
     }
 
-    $salon = Salon::create([
-        'nom' => $request->nom,
-        'visibilite' => $request->visibilite,
-        'mot_de_passe' => $motDePasse,
-        'actif' => true,
-    ]);
+    DB::beginTransaction();
+
+    try {
+
+        $salon = Salon::create([
+            'nom' => $request->nom,
+            'visibilite' => $request->visibilite,
+            'mot_de_passe' => $motDePasse,
+            'actif' => true,
+        ]);
+
+        Participation::ajouterCreateur($utilisateur->id, $salon->id);
+
+        DB::commit();
+
+    } catch (\Throwable $e) {
+
+        DB::rollBack();
+
+        throw $e;
+    }
 
     return $salon;
 });

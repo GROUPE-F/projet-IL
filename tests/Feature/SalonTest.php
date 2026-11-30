@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use Tests\TestCase;
 use App\Models\Salon;
+use App\Models\User;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 
@@ -22,20 +23,36 @@ class SalonTest extends TestCase
 
         $url = '/salon/' . $salon->code;
 
-        // Acces sans autorisation
         $this->get($url)->assertStatus(403);
 
-        // Mot de passe incorrect
         $this->post($url . '/rejoindre', [
             'mot_de_passe' => 'incorrect',
         ])->assertStatus(403);
 
-        // Mot de passe correct
         $this->post($url . '/rejoindre', [
             'mot_de_passe' => 'test1234',
         ])->assertRedirect($url);
 
-        // Acces autorise
         $this->get($url)->assertStatus(200);
+    }
+
+    public function test_createur_admin()
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user);
+
+        $reponse = $this->post('/salon', [
+            'nom' => 'Salon Admin Test',
+            'visibilite' => 'PUBLIC',
+        ]);
+
+        $reponse->assertStatus(201);
+
+        $this->assertDatabaseHas('participations', [
+            'utilisateur_id' => $user->id,
+            'salon_id' => $reponse->json('id'),
+            'role' => 'ADMIN',
+        ]);
     }
 }
