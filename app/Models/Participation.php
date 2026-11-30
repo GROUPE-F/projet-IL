@@ -24,4 +24,14 @@ class Participation extends Model
         'banni' => 'boolean',
         'date_arrivee' => 'datetime',
     ];
+
+    public function utilisateur()
+    {
+        return $this->belongsTo(User::class, 'utilisateur_id');
+    }
+
+    public function salon()
+    {
+        return $this->belongsTo(Salon::class, 'salon_id');
+    }
 }
