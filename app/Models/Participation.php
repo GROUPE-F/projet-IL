@@ -24,4 +24,34 @@ class Participation extends Model
         'banni' => 'boolean',
         'date_arrivee' => 'datetime',
     ];
+
+    public function utilisateur()
+    {
+        return $this->belongsTo(User::class, 'utilisateur_id');
+    }
+
+    public function salon()
+    {
+        return $this->belongsTo(Salon::class, 'salon_id');
+    }
+
+    public static function ajouterCreateur($utilisateurId, $salonId)
+    {
+        return self::firstOrCreate([
+            'utilisateur_id' => $utilisateurId,
+            'salon_id' => $salonId,
+        ], [
+            'role' => 'ADMIN',
+        ]);
+    }
+
+    public static function ajouterMembre($utilisateurId, $salonId)
+    {
+        return self::firstOrCreate([
+            'utilisateur_id' => $utilisateurId,
+            'salon_id' => $salonId,
+        ], [
+            'role' => 'MEMBRE',
+        ]);
+    }
 }
