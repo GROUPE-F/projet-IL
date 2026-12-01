@@ -248,3 +248,20 @@ Route::post('/salon/{code}/bannir/{id}', function (Request $request, $code, $id)
 
     return 'Participant banni.';
 });
+
+Route::get('/salon/{code}/video', function ($code) {
+
+    $salon = Salon::where('code', $code)->firstOrFail();
+
+    $etat = Cache::get('salon.' . $salon->code . '.video', [
+        'etat' => 'pause',
+        'position' => 0,
+        'maj' => now()->timestamp,
+    ]);
+
+    if ($etat['etat'] === 'lecture') {
+        $etat['position'] += now()->timestamp - $etat['maj'];
+    }
+
+    return response()->json($etat);
+});
