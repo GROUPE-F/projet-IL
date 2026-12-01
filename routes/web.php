@@ -141,7 +141,7 @@ Route::post('/salon', function (Request $request) {
 Route::post('/salon/{code}/video', function (Request $request, $code) {
 
     $request->validate([
-        'etat' => 'required|in:lecture,pause',
+        'etat' => 'required|in:lecture,pause,seek',
         'position' => 'required|numeric|min:0',
     ]);
 
