@@ -6,6 +6,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Cache;
 
 Route::get('/', function () {
     return view('welcome');
@@ -138,6 +139,7 @@ Route::post('/salon', function (Request $request) {
 
     return $salon;
 });
+
 Route::post('/salon/{code}/video', function (Request $request, $code) {
 
     $request->validate([
@@ -146,6 +148,16 @@ Route::post('/salon/{code}/video', function (Request $request, $code) {
     ]);
 
     $salon = Salon::where('code', $code)->firstOrFail();
+
+    $cle = 'salon.' . $salon->code . '.video';
+    $ancien = Cache::get($cle, ['etat' => 'pause']);
+    $etat = $request->etat === 'seek' ? $ancien['etat'] : $request->etat;
+
+    Cache::put($cle, [
+        'etat' => $etat,
+        'position' => (float) $request->position,
+        'maj' => now()->timestamp,
+    ], now()->addHours(6));
 
     event(new \App\Events\VideoStateChanged(
         $salon->code,
