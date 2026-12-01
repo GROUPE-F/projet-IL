@@ -13,14 +13,28 @@ Route::get('/', function () {
 
 Route::get('/salon/{code}', function (Request $request, $code) {
 
+    $utilisateur = $request->user();
+
+    if (!$utilisateur) {
+        return response('Vous devez vous connecter.', 401);
+    }
+
     $salon = Salon::where('code', $code)->firstOrFail();
 
     if (!$salon->actif) {
         return response('Ce salon est fermé.', 403);
     }
 
+    $participant = Participation::where('salon_id', $salon->id)
+        ->where('utilisateur_id', $utilisateur->id)
+        ->first();
+
+    if ($participant && $participant->banni) {
+        return response('Vous êtes banni de ce salon.', 403);
+    }
+
     if ($salon->visibilite === 'PRIVE') {
-        if (!$request->session()->has('salon_' . $salon->id)) {
+        if ($request->session()->get('salon_' . $salon->id) !== $utilisateur->id) {
             return response('Mot de passe nécessaire.', 403);
         }
     }
@@ -42,6 +56,14 @@ Route::post('/salon/{code}/rejoindre', function (Request $request, $code) {
         return response('Ce salon est fermé.', 403);
     }
 
+    $participant = Participation::where('salon_id', $salon->id)
+        ->where('utilisateur_id', $utilisateur->id)
+        ->first();
+
+    if ($participant && $participant->banni) {
+        return response('Vous êtes banni de ce salon.', 403);
+    }
+
     if ($salon->visibilite === 'PRIVE') {
 
         $motDePasse = $request->post('mot_de_passe');
@@ -58,7 +80,7 @@ Route::post('/salon/{code}/rejoindre', function (Request $request, $code) {
     Participation::ajouterMembre($utilisateur->id, $salon->id);
 
     if ($salon->visibilite === 'PRIVE') {
-        $request->session()->put('salon_' . $salon->id, true);
+        $request->session()->put('salon_' . $salon->id, $utilisateur->id);
     }
 
     return redirect('/salon/' . $salon->code);
@@ -151,4 +173,48 @@ Route::post('/salon/{code}/moderateur/{id}', function (Request $request, $code, 
     $membre->save();
 
     return $membre;
+});
+
+Route::post('/salon/{code}/bannir/{id}', function (Request $request, $code, $id) {
+
+    $utilisateur = $request->user();
+
+    if (!$utilisateur) {
+        return response('Vous devez vous connecter.', 401);
+    }
+
+    $salon = Salon::where('code', $code)->firstOrFail();
+
+    if (!$salon->actif) {
+        return response('Ce salon est fermé.', 403);
+    }
+
+    $participant = Participation::where('salon_id', $salon->id)
+        ->where('utilisateur_id', $utilisateur->id)
+        ->first();
+
+    if (!$participant || $participant->banni) {
+        return response('Action non autorisée.', 403);
+    }
+
+    if ($participant->role !== 'ADMIN' && $participant->role !== 'MODERATEUR') {
+        return response('Action non autorisée.', 403);
+    }
+
+    $membre = Participation::where('salon_id', $salon->id)
+        ->where('utilisateur_id', $id)
+        ->firstOrFail();
+
+    if ($membre->role === 'ADMIN') {
+        return response('Impossible de bannir un administrateur.', 403);
+    }
+
+    if ($participant->role === 'MODERATEUR' && $membre->role !== 'MEMBRE') {
+        return response('Action non autorisée.', 403);
+    }
+
+    $membre->banni = true;
+    $membre->save();
+
+    return 'Participant banni.';
 });
