@@ -39,4 +39,9 @@ class Salon extends Model
     {
         return url('/salon/' . $this->code);
     }
+
+    public function participations()
+    {
+        return $this->hasMany(Participation::class, 'salon_id');
+    }
 }
