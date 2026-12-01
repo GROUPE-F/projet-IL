@@ -30,6 +30,12 @@ Route::get('/salon/{code}', function (Request $request, $code) {
 
 Route::post('/salon/{code}/rejoindre', function (Request $request, $code) {
 
+    $utilisateur = $request->user();
+
+    if (!$utilisateur) {
+        return response('Vous devez vous connecter.', 401);
+    }
+
     $salon = Salon::where('code', $code)->firstOrFail();
 
     if (!$salon->actif) {
@@ -47,7 +53,11 @@ Route::post('/salon/{code}/rejoindre', function (Request $request, $code) {
         if (!Hash::check($motDePasse, $salon->mot_de_passe)) {
             return response('Mot de passe incorrect.', 403);
         }
+    }
 
+    Participation::ajouterMembre($utilisateur->id, $salon->id);
+
+    if ($salon->visibilite === 'PRIVE') {
         $request->session()->put('salon_' . $salon->id, true);
     }
 
