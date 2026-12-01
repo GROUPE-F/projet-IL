@@ -116,3 +116,39 @@ Route::post('/salon', function (Request $request) {
 
     return $salon;
 });
+
+Route::post('/salon/{code}/moderateur/{id}', function (Request $request, $code, $id) {
+
+    $utilisateur = $request->user();
+
+    if (!$utilisateur) {
+        return response('Vous devez vous connecter.', 401);
+    }
+
+    $salon = Salon::where('code', $code)->firstOrFail();
+
+    if (!$salon->actif) {
+        return response('Ce salon est fermé.', 403);
+    }
+
+    $admin = Participation::where('salon_id', $salon->id)
+        ->where('utilisateur_id', $utilisateur->id)
+        ->first();
+
+    if (!$admin || $admin->role !== 'ADMIN' || $admin->banni) {
+        return response('Action non autorisée.', 403);
+    }
+
+    $membre = Participation::where('salon_id', $salon->id)
+        ->where('utilisateur_id', $id)
+        ->firstOrFail();
+
+    if ($membre->role !== 'MEMBRE' || $membre->banni) {
+        return response('Action impossible.', 403);
+    }
+
+    $membre->role = 'MODERATEUR';
+    $membre->save();
+
+    return $membre;
+});
