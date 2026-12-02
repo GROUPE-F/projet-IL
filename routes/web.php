@@ -23,7 +23,7 @@ Route::get('/salon/{code}', function (Request $request, $code) {
         }
     }
 
-    return $salon;
+    return view('salon', compact('salon'));
 });
 
 Route::post('/salon', function (Request $request) {
