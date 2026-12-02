@@ -218,3 +218,47 @@ Route::post('/salon/{code}/bannir/{id}', function (Request $request, $code, $id)
 
     return 'Participant banni.';
 });
+
+Route::post('/salon/{code}/muet/{id}', function (Request $request, $code, $id) {
+
+    $utilisateur = $request->user();
+
+    if (!$utilisateur) {
+        return response('Vous devez vous connecter.', 401);
+    }
+
+    $salon = Salon::where('code', $code)->firstOrFail();
+
+    if (!$salon->actif) {
+        return response('Ce salon est fermé.', 403);
+    }
+
+    $participant = Participation::where('salon_id', $salon->id)
+        ->where('utilisateur_id', $utilisateur->id)
+        ->first();
+
+    if (!$participant || $participant->banni) {
+        return response('Action non autorisée.', 403);
+    }
+
+    if ($participant->role !== 'ADMIN' && $participant->role !== 'MODERATEUR') {
+        return response('Action non autorisée.', 403);
+    }
+
+    $membre = Participation::where('salon_id', $salon->id)
+        ->where('utilisateur_id', $id)
+        ->firstOrFail();
+
+    if ($membre->role === 'ADMIN') {
+        return response('Action impossible.', 403);
+    }
+
+    if ($participant->role === 'MODERATEUR' && $membre->role !== 'MEMBRE') {
+        return response('Action non autorisée.', 403);
+    }
+
+    $membre->muet = true;
+    $membre->save();
+
+    return 'Participant rendu muet.';
+});
