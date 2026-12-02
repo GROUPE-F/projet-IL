@@ -7,9 +7,7 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\DB;
 
-Route::get('/', function () {
-    return view('welcome');
-});
+Route::view('/', 'pages.home')->name('home');
 
 Route::get('/salon/{code}', function (Request $request, $code) {
 
@@ -138,6 +136,24 @@ Route::post('/salon', function (Request $request) {
 
     return $salon;
 });
+Route::post('/salon/{code}/video', function (Request $request, $code) {
+
+    $request->validate([
+        'etat' => 'required|in:lecture,pause',
+        'position' => 'required|numeric|min:0',
+    ]);
+
+    $salon = Salon::where('code', $code)->firstOrFail();
+
+    event(new \App\Events\VideoStateChanged(
+        $salon->code,
+        $request->etat,
+        (float) $request->position
+    ));
+
+    return response()->json(['ok' => true]);
+});
+
 
 Route::post('/salon/{code}/moderateur/{id}', function (Request $request, $code, $id) {
 
