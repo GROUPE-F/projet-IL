@@ -300,3 +300,59 @@ Route::post('/salon/{code}/muet/{id}', function (Request $request, $code, $id) {
 
     return 'Participant rendu muet.';
 });
+
+Route::post('/salon/{code}/sanction/{id}/lever', function (Request $request, $code, $id) {
+
+    $utilisateur = $request->user();
+
+    if (!$utilisateur) {
+        abort(403);
+    }
+
+    $salon = Salon::where('code', $code)->firstOrFail();
+
+    if (!$salon->actif) {
+        abort(403);
+    }
+
+    // Recuperer la participation de l'utilisateur connecte
+    $acteur = Participation::where('salon_id', $salon->id)
+        ->where('utilisateur_id', $utilisateur->id)
+        ->firstOrFail();
+
+    if ($acteur->banni) {
+        abort(403);
+    }
+
+    if ($acteur->role !== 'ADMIN' && $acteur->role !== 'MODERATEUR') {
+        abort(403);
+    }
+
+    // Recuperer la sanction dans le salon
+    $sanction = \App\Models\Sanction::where('salon_id', $salon->id)
+        ->where('id', $id)
+        ->firstOrFail();
+
+    // Recuperer le participant sanctionne
+    $participant = Participation::where('salon_id', $salon->id)
+        ->where('utilisateur_id', $sanction->utilisateur_id)
+        ->firstOrFail();
+
+    if ($participant->role === 'ADMIN') {
+        abort(403);
+    }
+
+    if ($acteur->role === 'MODERATEUR' && $participant->role !== 'MEMBRE') {
+        abort(403);
+    }
+
+    // Verifier que la sanction est encore active
+    if ($sanction->date_fin !== null) {
+        abort(409);
+    }
+
+    // Lever la sanction
+    $sanction->lever();
+
+    return 'Sanction levee.';
+});
