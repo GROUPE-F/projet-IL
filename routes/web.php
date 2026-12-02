@@ -5,7 +5,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
-    return view('welcome');
+    return view('/', 'pages.home')->name('home');
 });
 
 Route::get('/salon/{code}', function (Request $request, $code) {
