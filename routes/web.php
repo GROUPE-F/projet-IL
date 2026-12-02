@@ -7,9 +7,7 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\DB;
 
-Route::get('/', function () {
-    return view('/', 'pages.home')->name('home');
-});
+Route::view('/', 'pages.home')->name('home');
 
 Route::get('/salon/{code}', function (Request $request, $code) {
 
