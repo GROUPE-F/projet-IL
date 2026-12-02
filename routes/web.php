@@ -213,8 +213,19 @@ Route::post('/salon/{code}/bannir/{id}', function (Request $request, $code, $id)
         return response('Action non autorisée.', 403);
     }
 
-    $membre->banni = true;
-    $membre->save();
+    if ($membre->banni) {
+        return response('Participant déjà banni.', 409);
+    }
+
+    $sanction = new \App\Models\Sanction([
+        'type' => 'BANNISSEMENT',
+        'motif' => 'Non-respect des regles',
+        'salon_id' => $salon->id,
+        'utilisateur_id' => $membre->utilisateur_id,
+        'auteur_id' => $utilisateur->id,
+    ]);
+
+    $sanction->appliquer();
 
     return 'Participant banni.';
 });
@@ -257,8 +268,19 @@ Route::post('/salon/{code}/muet/{id}', function (Request $request, $code, $id) {
         return response('Action non autorisée.', 403);
     }
 
-    $membre->muet = true;
-    $membre->save();
+    if ($membre->muet) {
+        return response('Participant déjà muet.', 409);
+    }
+
+    $sanction = new \App\Models\Sanction([
+        'type' => 'MUTE',
+        'motif' => 'Message inapproprie',
+        'salon_id' => $salon->id,
+        'utilisateur_id' => $membre->utilisateur_id,
+        'auteur_id' => $utilisateur->id,
+    ]);
+
+    $sanction->appliquer();
 
     return 'Participant rendu muet.';
 });
