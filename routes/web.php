@@ -20,6 +20,9 @@ Route::get('/salon/{code}', function (Request $request, $code) {
     }
 
     $salon = Salon::where('code', $code)->firstOrFail();
+    if ($utilisateur->est_invite && $salon->visibilite === "PRIVE") {
+        return response("Un invite ne peut pas acceder a un salon prive.", 403);
+    }
 
     if (!$salon->actif) {
         return response('Ce salon est fermé.', 403);
@@ -55,6 +58,9 @@ Route::post('/salon/{code}/rejoindre', function (Request $request, $code) {
     }
 
     $salon = Salon::where('code', $code)->firstOrFail();
+    if ($utilisateur->est_invite && $salon->visibilite === "PRIVE") {
+        return response("Un invite ne peut pas acceder a un salon prive.", 403);
+    }
 
     if (!$salon->actif) {
         return response('Ce salon est fermé.', 403);
@@ -108,6 +114,10 @@ Route::post('/salon', function (Request $request) {
 
     if (!$utilisateur) {
         return response('Vous devez vous connecter.', 401);
+    }
+
+    if ($utilisateur->est_invite) {
+        return response("Un invite ne peut pas creer de salon.", 403);
     }
 
     $request->validate([
@@ -201,6 +211,10 @@ Route::post('/salon/{code}/moderateur/{id}', function (Request $request, $code, 
 
     if ($membre->role !== 'MEMBRE' || $membre->banni || $membre->exclu) {
         return response('Action impossible.', 403);
+    }
+
+    if ($membre->utilisateur->est_invite) {
+        return response("Un invite ne peut pas devenir moderateur.", 403);
     }
 
     $membre->changerRole('MODERATEUR');
@@ -482,6 +496,9 @@ Route::get('/invitation/{token}', function (Request $request, $token) {
     }
 
     $salon = $invitation->salon;
+    if ($request->user()->est_invite && $salon->visibilite === "PRIVE") {
+        abort(403);
+    }
 
     if (!$salon->actif) {
         abort(403);
@@ -512,6 +529,9 @@ Route::post('/invitation/{token}', function (Request $request, $token) {
         }
 
         $salon = $invitation->salon;
+        if ($utilisateur->est_invite && $salon->visibilite === "PRIVE") {
+            abort(403);
+        }
 
         if (!$salon->actif) {
             abort(403);
@@ -564,3 +584,10 @@ Route::post('/invitation/{token}', function (Request $request, $token) {
         return redirect('/salon/' . $salon->code);
     });
 });
+
+Route::post('/invite', [\App\Http\Controllers\AuthController::class, 'connexionInvite'])
+    ->middleware('throttle:5,1')
+    ->name('invite.submit');
+
+Route::view('/invite-test', 'auth.invite-test');
+
