@@ -205,7 +205,7 @@
 <main class="container">
 
     <section class="video-section">
-        <h2>🎬 Salle de visionnage</h2>
+        <h2> Salle de visionnage</h2>
 
         <div class="video-container">
             <iframe
