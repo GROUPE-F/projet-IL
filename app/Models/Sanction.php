@@ -68,6 +68,8 @@ class Sanction extends Model
                 $participant->muet = true;
             } elseif ($this->type === 'BANNISSEMENT') {
                 $participant->banni = true;
+            } elseif ($this->type === 'EXCLUSION') {
+                $participant->exclu = true;
             } else {
                 throw new \Exception('Type non pris en charge.');
             }
@@ -102,6 +104,8 @@ class Sanction extends Model
                 $participant->muet = false;
             } elseif ($this->type === 'BANNISSEMENT') {
                 $participant->banni = false;
+            } elseif ($this->type === 'EXCLUSION') {
+                $participant->exclu = false;
             } else {
                 throw new \Exception('Type non pris en charge.');
             }

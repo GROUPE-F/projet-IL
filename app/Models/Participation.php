@@ -16,12 +16,14 @@ class Participation extends Model
         'role',
         'muet',
         'banni',
+        'exclu',
         'date_arrivee',
     ];
 
     protected $casts = [
         'muet' => 'boolean',
         'banni' => 'boolean',
+        'exclu' => 'boolean',
         'date_arrivee' => 'datetime',
     ];
 

@@ -2,6 +2,7 @@
 
 use App\Models\Salon;
 use App\Models\Participation;
+use App\Models\Sanction;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Hash;
@@ -29,6 +30,10 @@ Route::get('/salon/{code}', function (Request $request, $code) {
 
     if ($participant && $participant->banni) {
         return response('Vous êtes banni de ce salon.', 403);
+    }
+
+    if ($participant && $participant->exclu) {
+        return response('Vous êtes exclu de ce salon.', 403);
     }
 
     if ($salon->visibilite === 'PRIVE') {
@@ -73,6 +78,18 @@ Route::post('/salon/{code}/rejoindre', function (Request $request, $code) {
         if (!Hash::check($motDePasse, $salon->mot_de_passe)) {
             return response('Mot de passe incorrect.', 403);
         }
+    }
+
+    // Lever l'exclusion si le participant revient
+    if ($participant && $participant->exclu) {
+
+        $sanction = Sanction::where('salon_id', $salon->id)
+            ->where('utilisateur_id', $utilisateur->id)
+            ->where('type', 'EXCLUSION')
+            ->whereNull('date_fin')
+            ->firstOrFail();
+
+        $sanction->lever();
     }
 
     Participation::ajouterMembre($utilisateur->id, $salon->id);
@@ -173,7 +190,7 @@ Route::post('/salon/{code}/moderateur/{id}', function (Request $request, $code, 
         ->where('utilisateur_id', $utilisateur->id)
         ->first();
 
-    if (!$admin || $admin->role !== 'ADMIN' || $admin->banni) {
+    if (!$admin || $admin->role !== 'ADMIN' || $admin->banni || $admin->exclu) {
         return response('Action non autorisée.', 403);
     }
 
@@ -181,7 +198,7 @@ Route::post('/salon/{code}/moderateur/{id}', function (Request $request, $code, 
         ->where('utilisateur_id', $id)
         ->firstOrFail();
 
-    if ($membre->role !== 'MEMBRE' || $membre->banni) {
+    if ($membre->role !== 'MEMBRE' || $membre->banni || $membre->exclu) {
         return response('Action impossible.', 403);
     }
 
@@ -209,7 +226,7 @@ Route::post('/salon/{code}/bannir/{id}', function (Request $request, $code, $id)
         ->where('utilisateur_id', $utilisateur->id)
         ->first();
 
-    if (!$participant || $participant->banni) {
+    if (!$participant || $participant->banni || $participant->exclu) {
         return response('Action non autorisée.', 403);
     }
 
@@ -264,7 +281,7 @@ Route::post('/salon/{code}/muet/{id}', function (Request $request, $code, $id) {
         ->where('utilisateur_id', $utilisateur->id)
         ->first();
 
-    if (!$participant || $participant->banni) {
+    if (!$participant || $participant->banni || $participant->exclu) {
         return response('Action non autorisée.', 403);
     }
 
@@ -320,7 +337,7 @@ Route::post('/salon/{code}/sanction/{id}/lever', function (Request $request, $co
         ->where('utilisateur_id', $utilisateur->id)
         ->firstOrFail();
 
-    if ($acteur->banni) {
+    if ($acteur->banni || $acteur->exclu) {
         abort(403);
     }
 
@@ -382,3 +399,58 @@ Route::view('/register-test', 'auth.register-test');
 Route::post('/logout', [\App\Http\Controllers\AuthController::class, 'logout'])
     ->name('logout');
 
+
+Route::post('/salon/{code}/exclure/{id}', function (Request $request, $code, $id) {
+
+    $utilisateur = $request->user();
+
+    if (!$utilisateur) {
+        abort(403);
+    }
+
+    $salon = Salon::where('code', $code)->firstOrFail();
+
+    if (!$salon->actif) {
+        abort(403);
+    }
+
+    $acteur = Participation::where('salon_id', $salon->id)
+        ->where('utilisateur_id', $utilisateur->id)
+        ->firstOrFail();
+
+    if ($acteur->banni || $acteur->exclu) {
+        abort(403);
+    }
+
+    if ($acteur->role !== 'ADMIN' && $acteur->role !== 'MODERATEUR') {
+        abort(403);
+    }
+
+    $participant = Participation::where('salon_id', $salon->id)
+        ->where('utilisateur_id', $id)
+        ->firstOrFail();
+
+    if ($participant->role === 'ADMIN') {
+        abort(403);
+    }
+
+    if ($acteur->role === 'MODERATEUR' && $participant->role !== 'MEMBRE') {
+        abort(403);
+    }
+
+    if ($participant->exclu || $participant->banni) {
+        abort(409);
+    }
+
+    $sanction = new \App\Models\Sanction([
+        'type' => 'EXCLUSION',
+        'motif' => 'Non-respect des regles',
+        'salon_id' => $salon->id,
+        'utilisateur_id' => $id,
+        'auteur_id' => $utilisateur->id,
+    ]);
+
+    $sanction->appliquer();
+
+    return 'Participant exclu.';
+});
