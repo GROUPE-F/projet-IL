@@ -44,4 +44,21 @@ class Salon extends Model
     {
         return $this->hasMany(Participation::class, 'salon_id');
     }
+
+    public function invitations()
+    {
+        return $this->hasMany(Invitation::class, 'salon_id');
+    }
+
+    public function genererInvitation()
+    {
+        $invitation = Invitation::create([
+            'token' => Str::random(32),
+            'date_expiration' => now()->addHours(24),
+            'utilisee' => false,
+            'salon_id' => $this->id,
+        ]);
+
+        return $invitation;
+    }
 }

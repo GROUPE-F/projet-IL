@@ -16,12 +16,14 @@ class Participation extends Model
         'role',
         'muet',
         'banni',
+        'exclu',
         'date_arrivee',
     ];
 
     protected $casts = [
         'muet' => 'boolean',
         'banni' => 'boolean',
+        'exclu' => 'boolean',
         'date_arrivee' => 'datetime',
     ];
 
@@ -53,5 +55,28 @@ class Participation extends Model
         ], [
             'role' => 'MEMBRE',
         ]);
+    }
+
+    public function peutModerer()
+    {
+        if ($this->banni || $this->exclu) {
+            return false;
+        }
+
+        if ($this->role === 'ADMIN' || $this->role === 'MODERATEUR') {
+            return true;
+        }
+
+        return false;
+    }
+
+    public function changerRole($role)
+    {
+        if ($role !== 'MEMBRE' && $role !== 'MODERATEUR') {
+            throw new \Exception('Role invalide.');
+        }
+
+        $this->role = $role;
+        $this->save();
     }
 }
