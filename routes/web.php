@@ -356,3 +356,14 @@ Route::post('/salon/{code}/sanction/{id}/lever', function (Request $request, $co
 
     return 'Sanction levee.';
 });
+
+Route::post('/login', [\App\Http\Controllers\AuthController::class, 'login'])
+    ->middleware('throttle:5,1')
+    ->name('login.submit');
+
+
+// Page temporaire pour tester la connexion
+Route::view('/login-test', 'auth.login-test')->name('login.test');
+
+
+
