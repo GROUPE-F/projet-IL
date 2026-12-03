@@ -309,3 +309,32 @@ Route::post('/salon/{code}/message', function (Request $request, $code) {
 
     return response()->json(['ok' => true, 'id' => $message->id]);
 });
+
+Route::get('/salon/{code}/messages', function (Request $request, $code) {
+
+    $utilisateur = $request->user();
+
+    if (!$utilisateur) {
+        return response('Vous devez vous connecter.', 401);
+    }
+
+    $salon = Salon::where('code', $code)->firstOrFail();
+
+    $participant = Participation::where('salon_id', $salon->id)
+        ->where('utilisateur_id', $utilisateur->id)
+        ->first();
+
+    if (!$participant || $participant->banni) {
+        return response('Action non autorisée.', 403);
+    }
+
+    $messages = \App\Models\Message::where('salon_id', $salon->id)
+        ->where('supprime', false)
+        ->orderBy('id', 'desc')
+        ->limit(50)
+        ->get(['id', 'utilisateur_id', 'contenu', 'date_envoi'])
+        ->reverse()
+        ->values();
+
+    return response()->json($messages);
+});
