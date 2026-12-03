@@ -3,6 +3,7 @@
 use App\Models\Salon;
 use App\Models\Participation;
 use App\Models\Sanction;
+use App\Models\Invitation;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Hash;
@@ -436,4 +437,130 @@ Route::post('/salon/{code}/exclure/{id}', function (Request $request, $code, $id
     $sanction->appliquer();
 
     return 'Participant exclu.';
+});
+
+Route::post('/salon/{code}/invitation', function (Request $request, $code) {
+
+    $utilisateur = $request->user();
+
+    if (!$utilisateur) {
+        abort(403);
+    }
+
+    $salon = Salon::where('code', $code)->firstOrFail();
+
+    if (!$salon->actif) {
+        abort(403);
+    }
+
+    $participant = Participation::where('salon_id', $salon->id)
+        ->where('utilisateur_id', $utilisateur->id)
+        ->firstOrFail();
+
+    if (!$participant->peutModerer()) {
+        abort(403);
+    }
+
+    $invitation = $salon->genererInvitation();
+
+    return response()->json([
+        'lien' => url('/invitation/' . $invitation->token),
+        'date_expiration' => $invitation->date_expiration,
+    ]);
+});
+
+Route::get('/invitation/{token}', function (Request $request, $token) {
+
+    if (!$request->user()) {
+        abort(401);
+    }
+
+    $invitation = Invitation::where('token', $token)->firstOrFail();
+
+    if (!$invitation->estValide()) {
+        abort(403);
+    }
+
+    $salon = $invitation->salon;
+
+    if (!$salon->actif) {
+        abort(403);
+    }
+
+    return view('invitation-test', [
+        'invitation' => $invitation,
+        'salon' => $salon,
+    ]);
+});
+
+Route::post('/invitation/{token}', function (Request $request, $token) {
+
+    $utilisateur = $request->user();
+
+    if (!$utilisateur) {
+        abort(401);
+    }
+
+    return DB::transaction(function () use ($request, $token, $utilisateur) {
+
+        $invitation = Invitation::where('token', $token)
+            ->lockForUpdate()
+            ->firstOrFail();
+
+        if (!$invitation->estValide()) {
+            abort(403);
+        }
+
+        $salon = $invitation->salon;
+
+        if (!$salon->actif) {
+            abort(403);
+        }
+
+        $participant = Participation::where('salon_id', $salon->id)
+            ->where('utilisateur_id', $utilisateur->id)
+            ->lockForUpdate()
+            ->first();
+
+        if ($participant && $participant->banni) {
+            abort(403);
+        }
+
+        // Verifier le mot de passe du salon prive
+        if ($salon->visibilite === 'PRIVE') {
+
+            $request->validate([
+                'mot_de_passe' => ['required', 'string'],
+            ]);
+
+            if (!Hash::check($request->mot_de_passe, $salon->mot_de_passe)) {
+                abort(403);
+            }
+        }
+
+        // Lever une eventuelle exclusion
+        if ($participant && $participant->exclu) {
+
+            $sanction = Sanction::where('salon_id', $salon->id)
+                ->where('utilisateur_id', $utilisateur->id)
+                ->where('type', 'EXCLUSION')
+                ->whereNull('date_fin')
+                ->firstOrFail();
+
+            $sanction->lever();
+        }
+
+        // Ajouter le participant
+        Participation::ajouterMembre($utilisateur->id, $salon->id);
+
+        // Marquer l'invitation comme utilisee
+        $invitation->utilisee = true;
+        $invitation->save();
+
+        if ($salon->visibilite === 'PRIVE') {
+            $request->session()->put('salon_' . $salon->id, $utilisateur->id);
+        }
+
+        return redirect('/salon/' . $salon->code);
+    });
 });
