@@ -367,3 +367,18 @@ Route::view('/login-test', 'auth.login-test')->name('login.test');
 
 
 
+
+$route = Route::post('/register', [\App\Http\Controllers\AuthController::class, 'register']);
+
+$route->middleware('throttle:5,1');
+
+$route->name('register.submit');
+
+
+// Page temporaire pour tester l'inscription
+Route::view('/register-test', 'auth.register-test');
+
+
+Route::post('/logout', [\App\Http\Controllers\AuthController::class, 'logout'])
+    ->name('logout');
+
