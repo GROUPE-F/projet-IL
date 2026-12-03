@@ -263,3 +263,49 @@ Route::get('/salon/{code}/video', function ($code) {
 
     return response()->json($etat);
 });
+
+Route::post('/salon/{code}/message', function (Request $request, $code) {
+
+    $utilisateur = $request->user();
+
+    if (!$utilisateur) {
+        return response('Vous devez vous connecter.', 401);
+    }
+
+    $request->validate([
+        'contenu' => 'required|string|max:255',
+    ]);
+
+    $salon = Salon::where('code', $code)->firstOrFail();
+
+    if (!$salon->actif) {
+        return response('Ce salon est fermé.', 403);
+    }
+
+    $participant = Participation::where('salon_id', $salon->id)
+        ->where('utilisateur_id', $utilisateur->id)
+        ->first();
+
+    if (!$participant || $participant->banni) {
+        return response('Action non autorisée.', 403);
+    }
+
+    if ($participant->muet) {
+        return response('Vous êtes muet dans ce salon.', 403);
+    }
+
+    $message = \App\Models\Message::create([
+        'salon_id' => $salon->id,
+        'utilisateur_id' => $utilisateur->id,
+        'contenu' => $request->contenu,
+        'date_envoi' => now(),
+    ]);
+
+    event(new \App\Events\MessageSent(
+        $message,
+        $salon->code,
+        $utilisateur->name ?? 'Anonyme'
+    ));
+
+    return response()->json(['ok' => true, 'id' => $message->id]);
+});
