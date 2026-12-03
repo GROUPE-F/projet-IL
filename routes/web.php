@@ -202,8 +202,7 @@ Route::post('/salon/{code}/moderateur/{id}', function (Request $request, $code, 
         return response('Action impossible.', 403);
     }
 
-    $membre->role = 'MODERATEUR';
-    $membre->save();
+    $membre->changerRole('MODERATEUR');
 
     return $membre;
 });
@@ -226,12 +225,8 @@ Route::post('/salon/{code}/bannir/{id}', function (Request $request, $code, $id)
         ->where('utilisateur_id', $utilisateur->id)
         ->first();
 
-    if (!$participant || $participant->banni || $participant->exclu) {
-        return response('Action non autorisée.', 403);
-    }
-
-    if ($participant->role !== 'ADMIN' && $participant->role !== 'MODERATEUR') {
-        return response('Action non autorisée.', 403);
+    if (!$participant || !$participant->peutModerer()) {
+        return response("Action non autorisée.", 403);
     }
 
     $membre = Participation::where('salon_id', $salon->id)
@@ -281,12 +276,8 @@ Route::post('/salon/{code}/muet/{id}', function (Request $request, $code, $id) {
         ->where('utilisateur_id', $utilisateur->id)
         ->first();
 
-    if (!$participant || $participant->banni || $participant->exclu) {
-        return response('Action non autorisée.', 403);
-    }
-
-    if ($participant->role !== 'ADMIN' && $participant->role !== 'MODERATEUR') {
-        return response('Action non autorisée.', 403);
+    if (!$participant || !$participant->peutModerer()) {
+        return response("Action non autorisée.", 403);
     }
 
     $membre = Participation::where('salon_id', $salon->id)
@@ -337,11 +328,7 @@ Route::post('/salon/{code}/sanction/{id}/lever', function (Request $request, $co
         ->where('utilisateur_id', $utilisateur->id)
         ->firstOrFail();
 
-    if ($acteur->banni || $acteur->exclu) {
-        abort(403);
-    }
-
-    if ($acteur->role !== 'ADMIN' && $acteur->role !== 'MODERATEUR') {
+    if (!$acteur->peutModerer()) {
         abort(403);
     }
 
@@ -418,11 +405,7 @@ Route::post('/salon/{code}/exclure/{id}', function (Request $request, $code, $id
         ->where('utilisateur_id', $utilisateur->id)
         ->firstOrFail();
 
-    if ($acteur->banni || $acteur->exclu) {
-        abort(403);
-    }
-
-    if ($acteur->role !== 'ADMIN' && $acteur->role !== 'MODERATEUR') {
+    if (!$acteur->peutModerer()) {
         abort(403);
     }
 
