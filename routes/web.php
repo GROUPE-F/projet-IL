@@ -146,6 +146,19 @@ Route::post('/salon/{code}/video', function (Request $request, $code) {
     ]);
 
     $salon = Salon::where('code', $code)->firstOrFail();
+    $utilisateur = $request->user();
+
+    if (!$utilisateur) {
+        return response('Vous devez vous connecter.', 401);
+    }
+
+    $participant = Participation::where('salon_id', $salon->id)
+        ->where('utilisateur_id', $utilisateur->id)
+        ->first();
+
+    if (!$participant || $participant->banni) {
+        return response('Action non autorisée.', 403);
+    }
 
     $cle = 'salon.' . $salon->code . '.video';
     $ancien = Cache::get($cle, ['etat' => 'pause']);
