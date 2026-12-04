@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
+use Illuminate\Support\Facades\DB;
 
 class Salon extends Model
 {
@@ -45,18 +46,19 @@ class Salon extends Model
         return url('/salon/' . $this->code);
     }
 
-    // Recuperer les participations du salon
+    // Recuperer les participations
     public function participations()
     {
         return $this->hasMany(Participation::class, 'salon_id');
     }
 
-    // Recuperer les invitations du salon
+    // Recuperer les invitations
     public function invitations()
     {
         return $this->hasMany(Invitation::class, 'salon_id');
     }
 
+    // Creer une invitation
     public function genererInvitation()
     {
         $invitation = Invitation::create([
@@ -69,7 +71,7 @@ class Salon extends Model
         return $invitation;
     }
 
-    // Retirer un participant du salon
+    // Retirer un participant
     public function retirerParticipant($idUtilisateur)
     {
         $participant = Participation::where('salon_id', $this->id)
@@ -78,5 +80,19 @@ class Salon extends Model
 
         $participant->present = false;
         $participant->save();
+    }
+
+    // Fermer le salon
+    public function fermer()
+    {
+        DB::transaction(function () {
+
+            $this->actif = false;
+            $this->save();
+
+            $this->participations()->update([
+                'present' => false
+            ]);
+        });
     }
 }

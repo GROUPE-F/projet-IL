@@ -628,3 +628,49 @@ Route::post('/salon/{code}/quitter', function (Request $request, $code) {
     // Retourner a la page d'accueil
     return redirect()->route('home');
 });
+
+Route::post('/salon/{code}/fermer', function (Request $request, $code) {
+
+    // Recuperer l'utilisateur connecte
+    $utilisateur = $request->user();
+
+    if (!$utilisateur) {
+        abort(401);
+    }
+
+    // Recuperer le salon
+    $salon = Salon::where('code', $code)->firstOrFail();
+
+    // Verifier si le salon est deja ferme
+    if (!$salon->actif) {
+        return response('Ce salon est deja ferme.', 403);
+    }
+
+    // Recuperer le participant
+    $participant = Participation::where('salon_id', $salon->id)
+        ->where('utilisateur_id', $utilisateur->id)
+        ->first();
+
+    if (!$participant) {
+        abort(403);
+    }
+
+    // Verifier le role
+    if ($participant->role !== 'ADMIN') {
+        return response('Seul le createur peut fermer le salon.', 403);
+    }
+
+    // Verifier les droits
+    if (!$participant->peutModerer()) {
+        abort(403);
+    }
+
+    // Fermer le salon
+    $salon->fermer();
+
+    // Supprimer l'autorisation du salon prive
+    $request->session()->forget('salon_' . $salon->id);
+
+    // Retourner a la page d'accueil
+    return redirect()->route('home');
+});
