@@ -40,6 +40,11 @@ Route::get('/salon/{code}', function (Request $request, $code) {
         return response('Vous êtes exclu de ce salon.', 403);
     }
 
+    // Verifier si le participant a quitte le salon
+    if ($participant && !$participant->present) {
+        return response("Vous devez rejoindre le salon.", 403);
+    }
+
     if ($salon->visibilite === 'PRIVE') {
         if ($request->session()->get('salon_' . $salon->id) !== $utilisateur->id) {
             return response('Mot de passe nécessaire.', 403);
@@ -591,3 +596,35 @@ Route::post('/invite', [\App\Http\Controllers\AuthController::class, 'connexionI
 
 Route::view('/invite-test', 'auth.invite-test');
 
+
+Route::post('/salon/{code}/quitter', function (Request $request, $code) {
+
+    // Recuperer l'utilisateur connecte
+    $utilisateur = $request->user();
+
+    if (!$utilisateur) {
+        abort(401);
+    }
+
+    // Recuperer le salon
+    $salon = Salon::where('code', $code)->firstOrFail();
+
+    // Recuperer le participant
+    $participant = Participation::where('salon_id', $salon->id)
+        ->where('utilisateur_id', $utilisateur->id)
+        ->firstOrFail();
+
+    // L'administrateur doit fermer son salon
+    if ($participant->role === 'ADMIN') {
+        return response('Vous devez fermer votre salon.', 403);
+    }
+
+    // Retirer le participant
+    $salon->retirerParticipant($utilisateur->id);
+
+    // Supprimer l'autorisation du salon prive
+    $request->session()->forget('salon_' . $salon->id);
+
+    // Retourner a la page d'accueil
+    return redirect()->route('home');
+});
