@@ -7,7 +7,12 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\DB;
 
-Route::view('/', 'pages.home')->name('home');
+Route::view('/', 'pages.home')->name('home'); // Page d'accueil
+Route::view('/login', 'pages.login')->name('login'); // Page de formulaire de connexion
+Route::view('/register', 'pages.register')->name('register'); // Page de formulaire d'inscription
+Route::view('/invite', 'pages.invite')->name('invite'); // Page de formulaire d'invitation
+Route::view('/create', 'pages.salons.create')->name('create'); // Page de formulaire de création d'un salon
+Route::view('/join', 'pages.salons.join')->name('join'); // Page pour rejoindre un salon
 
 Route::get('/salon/{code}', function (Request $request, $code) {
 
