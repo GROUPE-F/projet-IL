@@ -58,6 +58,15 @@ class Salon extends Model
         return $this->hasMany(Invitation::class, 'salon_id');
     }
 
+    // Ajouter un participant
+    public function ajouterParticipant($idUtilisateur)
+    {
+        return Participation::ajouterMembre(
+            $idUtilisateur,
+            $this->id
+        );
+    }
+
     // Creer une invitation
     public function genererInvitation()
     {

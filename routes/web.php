@@ -104,7 +104,7 @@ Route::post('/salon/{code}/rejoindre', function (Request $request, $code) {
         $sanction->lever();
     }
 
-    Participation::ajouterMembre($utilisateur->id, $salon->id);
+    $salon->ajouterParticipant($utilisateur->id);
 
     if ($salon->visibilite === 'PRIVE') {
         $request->session()->put('salon_' . $salon->id, $utilisateur->id);
@@ -576,7 +576,7 @@ Route::post('/invitation/{token}', function (Request $request, $token) {
         }
 
         // Ajouter le participant
-        Participation::ajouterMembre($utilisateur->id, $salon->id);
+        $salon->ajouterParticipant($utilisateur->id);
 
         // Marquer l'invitation comme utilisee
         $invitation->utilisee = true;
