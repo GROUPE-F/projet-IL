@@ -808,3 +808,85 @@ Route::get('/salon/{code}/sanctions', function (Request $request, $code) {
 
     return response()->json($liste);
 });
+
+Route::post('/salon/{code}/sauvegarder', function (Request $request, $code) {
+
+    $utilisateur = $request->user();
+
+    if (!$utilisateur) {
+        abort(401);
+    }
+
+    $salon = Salon::where('code', $code)->firstOrFail();
+
+    if (!$salon->actif) {
+        abort(403);
+    }
+
+    $participant = Participation::where('salon_id', $salon->id)
+        ->where('utilisateur_id', $utilisateur->id)
+        ->first();
+
+    if (!$participant) {
+        abort(403);
+    }
+
+    if ($participant->role !== 'ADMIN') {
+        abort(403);
+    }
+
+    if (!$participant->peutModerer()) {
+        abort(403);
+    }
+
+    // Sauvegarder le salon
+    $salon->sauvegarder();
+
+    // Supprimer l'acces prive de la session
+    $request->session()->forget('salon_' . $salon->id);
+
+    return redirect()->route('home');
+});
+
+Route::post('/salon/{code}/reprendre', function (Request $request, $code) {
+
+    $utilisateur = $request->user();
+
+    if (!$utilisateur) {
+        abort(401);
+    }
+
+    $salon = Salon::where('code', $code)->firstOrFail();
+
+    if (!$salon->sauvegarde) {
+        abort(403);
+    }
+
+    $participant = Participation::where('salon_id', $salon->id)
+        ->where('utilisateur_id', $utilisateur->id)
+        ->first();
+
+    if (!$participant) {
+        abort(403);
+    }
+
+    if ($participant->role !== 'ADMIN') {
+        abort(403);
+    }
+
+    if ($participant->banni || $participant->exclu) {
+        abort(403);
+    }
+
+    // Reprendre le salon
+    if (!$salon->reprendre()) {
+        abort(403);
+    }
+
+    // Restaurer l'acces au salon prive
+    if ($salon->visibilite === 'PRIVE') {
+        $request->session()->put('salon_' . $salon->id, $utilisateur->id);
+    }
+
+    return redirect('/salon/' . $salon->code);
+});

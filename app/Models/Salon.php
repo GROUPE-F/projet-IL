@@ -10,7 +10,6 @@ class Salon extends Model
 {
     protected $table = 'salons';
 
-    // Desactiver les dates automatiques
     public $timestamps = false;
 
     // Champs autorises
@@ -20,6 +19,7 @@ class Salon extends Model
         'mot_de_passe',
         'actif',
         'date_creation',
+        'sauvegarde',
     ];
 
     // Champs caches
@@ -30,6 +30,7 @@ class Salon extends Model
     // Types des attributs
     protected $casts = [
         'actif' => 'boolean',
+        'sauvegarde' => 'boolean',
         'date_creation' => 'datetime',
     ];
 
@@ -41,6 +42,7 @@ class Salon extends Model
         });
     }
 
+    // Recuperer le lien du salon
     public function lienInvitation()
     {
         return url('/salon/' . $this->code);
@@ -97,11 +99,48 @@ class Salon extends Model
         DB::transaction(function () {
 
             $this->actif = false;
+            $this->sauvegarde = false;
             $this->save();
 
             $this->participations()->update([
                 'present' => false
             ]);
         });
+    }
+
+    // Sauvegarder le salon
+    public function sauvegarder()
+    {
+        DB::transaction(function () {
+
+            $this->actif = false;
+            $this->sauvegarde = true;
+            $this->save();
+
+            $this->participations()->update([
+                'present' => false
+            ]);
+        });
+    }
+
+    // Reprendre un salon sauvegarde
+    public function reprendre()
+    {
+        if (!$this->sauvegarde) {
+            return false;
+        }
+
+        DB::transaction(function () {
+
+            $this->actif = true;
+            $this->sauvegarde = false;
+            $this->save();
+
+            $this->participations()
+                ->where('role', 'ADMIN')
+                ->update(['present' => true]);
+        });
+
+        return true;
     }
 }
