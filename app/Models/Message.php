@@ -11,9 +11,11 @@ class Message extends Model
     public $timestamps = false;
 
     protected $fillable = [
-        'contenu',
-        'date_envoi',
-        'supprime',
+       'salon_id',
+       'utilisateur_id',
+       'contenu',
+       'date_envoi',
+       'supprime',
     ];
 
     protected $casts = [
