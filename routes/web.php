@@ -674,3 +674,68 @@ Route::post('/salon/{code}/fermer', function (Request $request, $code) {
     // Retourner a la page d'accueil
     return redirect()->route('home');
 });
+
+Route::get('/salon/{code}/participants', function (Request $request, $code) {
+
+    // Recuperer l'utilisateur connecte
+    $utilisateur = $request->user();
+
+    if (!$utilisateur) {
+        abort(401);
+    }
+
+    // Recuperer le salon
+    $salon = Salon::where('code', $code)->firstOrFail();
+
+    if (!$salon->actif) {
+        abort(403);
+    }
+
+    // Verifier la participation de l'utilisateur
+    $participant = Participation::where('salon_id', $salon->id)
+        ->where('utilisateur_id', $utilisateur->id)
+        ->first();
+
+    if (!$participant) {
+        abort(403);
+    }
+
+    if (!$participant->present || $participant->banni || $participant->exclu) {
+        abort(403);
+    }
+
+    // Refuser les invites dans les salons prives
+    if ($utilisateur->est_invite && $salon->visibilite === 'PRIVE') {
+        abort(403);
+    }
+
+    // Verifier l'autorisation du salon prive
+    if ($salon->visibilite === 'PRIVE' && $participant->role !== 'ADMIN') {
+        if ($request->session()->get('salon_' . $salon->id) !== $utilisateur->id) {
+            abort(403);
+        }
+    }
+
+    // Recuperer les participants presents
+    $participants = Participation::where('salon_id', $salon->id)
+        ->where('present', true)
+        ->where('banni', false)
+        ->where('exclu', false)
+        ->get();
+
+    // Preparer la liste
+    $liste = [];
+
+    foreach ($participants as $personne) {
+
+        $liste[] = [
+            'id' => $personne->utilisateur_id,
+            'pseudo' => $personne->utilisateur->name,
+            'role' => $personne->role,
+            'muet' => $personne->muet,
+            'est_invite' => $personne->utilisateur->est_invite
+        ];
+    }
+
+    return response()->json($liste);
+});
