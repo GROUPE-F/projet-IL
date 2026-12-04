@@ -739,3 +739,72 @@ Route::get('/salon/{code}/participants', function (Request $request, $code) {
 
     return response()->json($liste);
 });
+
+Route::get('/salon/{code}/sanctions', function (Request $request, $code) {
+
+    // Recuperer l'utilisateur connecte
+    $utilisateur = $request->user();
+
+    if (!$utilisateur) {
+        abort(401);
+    }
+
+    // Recuperer le salon
+    $salon = Salon::where('code', $code)->firstOrFail();
+
+    if (!$salon->actif) {
+        abort(403);
+    }
+
+    // Recuperer la participation
+    $participant = Participation::where('salon_id', $salon->id)
+        ->where('utilisateur_id', $utilisateur->id)
+        ->first();
+
+    // Verifier les droits
+    if (!$participant || !$participant->peutModerer()) {
+        abort(403);
+    }
+
+    if ($utilisateur->est_invite) {
+        abort(403);
+    }
+
+    // Verifier l'acces au salon prive
+    if ($salon->visibilite === 'PRIVE' && $participant->role !== 'ADMIN') {
+        if ($request->session()->get('salon_' . $salon->id) !== $utilisateur->id) {
+            abort(403);
+        }
+    }
+
+    // Recuperer les sanctions actives
+    $sanctions = Sanction::where('salon_id', $salon->id)
+        ->whereNull('date_fin')
+        ->get();
+
+    // Preparer la liste
+    $liste = [];
+
+    foreach ($sanctions as $sanction) {
+
+        $membre = Participation::where('salon_id', $salon->id)
+            ->where('utilisateur_id', $sanction->utilisateur_id)
+            ->firstOrFail();
+
+        // Un moderateur gere uniquement les membres
+        if ($participant->role === 'MODERATEUR' && $membre->role !== 'MEMBRE') {
+            continue;
+        }
+
+        $liste[] = [
+            'id' => $sanction->id,
+            'utilisateur_id' => $sanction->utilisateur_id,
+            'pseudo' => $sanction->utilisateur->name,
+            'type' => $sanction->type,
+            'motif' => $sanction->motif,
+            'date' => $sanction->date
+        ];
+    }
+
+    return response()->json($liste);
+});
