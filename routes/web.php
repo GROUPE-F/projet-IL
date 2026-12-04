@@ -3,6 +3,7 @@
 use App\Models\Salon;
 use App\Http\Controllers\SalonController;
 use App\Http\Controllers\InvitationController;
+use App\Http\Controllers\ModerationController;
 use App\Models\Participation;
 use App\Models\Sanction;
 use App\Models\Invitation;
@@ -37,198 +38,13 @@ Route::post('/salon/{code}/video', function (Request $request, $code) {
 });
 
 
-Route::post('/salon/{code}/moderateur/{id}', function (Request $request, $code, $id) {
+Route::post('/salon/{code}/moderateur/{id}', [ModerationController::class, 'nommerModerateur']);
 
-    $utilisateur = $request->user();
+Route::post('/salon/{code}/bannir/{id}', [ModerationController::class, 'bannir']);
 
-    if (!$utilisateur) {
-        return response('Vous devez vous connecter.', 401);
-    }
+Route::post('/salon/{code}/muet/{id}', [ModerationController::class, 'rendreMuet']);
 
-    $salon = Salon::where('code', $code)->firstOrFail();
-
-    if (!$salon->actif) {
-        return response('Ce salon est fermé.', 403);
-    }
-
-    $admin = Participation::where('salon_id', $salon->id)
-        ->where('utilisateur_id', $utilisateur->id)
-        ->first();
-
-    if (!$admin || $admin->role !== 'ADMIN' || $admin->banni || $admin->exclu) {
-        return response('Action non autorisée.', 403);
-    }
-
-    $membre = Participation::where('salon_id', $salon->id)
-        ->where('utilisateur_id', $id)
-        ->firstOrFail();
-
-    if ($membre->role !== 'MEMBRE' || $membre->banni || $membre->exclu) {
-        return response('Action impossible.', 403);
-    }
-
-    if ($membre->utilisateur->est_invite) {
-        return response("Un invite ne peut pas devenir moderateur.", 403);
-    }
-
-    $membre->changerRole('MODERATEUR');
-
-    return $membre;
-});
-
-Route::post('/salon/{code}/bannir/{id}', function (Request $request, $code, $id) {
-
-    $utilisateur = $request->user();
-
-    if (!$utilisateur) {
-        return response('Vous devez vous connecter.', 401);
-    }
-
-    $salon = Salon::where('code', $code)->firstOrFail();
-
-    if (!$salon->actif) {
-        return response('Ce salon est fermé.', 403);
-    }
-
-    $participant = Participation::where('salon_id', $salon->id)
-        ->where('utilisateur_id', $utilisateur->id)
-        ->first();
-
-    if (!$participant || !$participant->peutModerer()) {
-        return response("Action non autorisée.", 403);
-    }
-
-    $membre = Participation::where('salon_id', $salon->id)
-        ->where('utilisateur_id', $id)
-        ->firstOrFail();
-
-    if ($membre->role === 'ADMIN') {
-        return response('Impossible de bannir un administrateur.', 403);
-    }
-
-    if ($participant->role === 'MODERATEUR' && $membre->role !== 'MEMBRE') {
-        return response('Action non autorisée.', 403);
-    }
-
-    if ($membre->banni) {
-        return response('Participant déjà banni.', 409);
-    }
-
-    $sanction = new \App\Models\Sanction([
-        'type' => 'BANNISSEMENT',
-        'motif' => 'Non-respect des regles',
-        'salon_id' => $salon->id,
-        'utilisateur_id' => $membre->utilisateur_id,
-        'auteur_id' => $utilisateur->id,
-    ]);
-
-    $sanction->appliquer();
-
-    return 'Participant banni.';
-});
-
-Route::post('/salon/{code}/muet/{id}', function (Request $request, $code, $id) {
-
-    $utilisateur = $request->user();
-
-    if (!$utilisateur) {
-        return response('Vous devez vous connecter.', 401);
-    }
-
-    $salon = Salon::where('code', $code)->firstOrFail();
-
-    if (!$salon->actif) {
-        return response('Ce salon est fermé.', 403);
-    }
-
-    $participant = Participation::where('salon_id', $salon->id)
-        ->where('utilisateur_id', $utilisateur->id)
-        ->first();
-
-    if (!$participant || !$participant->peutModerer()) {
-        return response("Action non autorisée.", 403);
-    }
-
-    $membre = Participation::where('salon_id', $salon->id)
-        ->where('utilisateur_id', $id)
-        ->firstOrFail();
-
-    if ($membre->role === 'ADMIN') {
-        return response('Action impossible.', 403);
-    }
-
-    if ($participant->role === 'MODERATEUR' && $membre->role !== 'MEMBRE') {
-        return response('Action non autorisée.', 403);
-    }
-
-    if ($membre->muet) {
-        return response('Participant déjà muet.', 409);
-    }
-
-    $sanction = new \App\Models\Sanction([
-        'type' => 'MUTE',
-        'motif' => 'Message inapproprie',
-        'salon_id' => $salon->id,
-        'utilisateur_id' => $membre->utilisateur_id,
-        'auteur_id' => $utilisateur->id,
-    ]);
-
-    $sanction->appliquer();
-
-    return 'Participant rendu muet.';
-});
-
-Route::post('/salon/{code}/sanction/{id}/lever', function (Request $request, $code, $id) {
-
-    $utilisateur = $request->user();
-
-    if (!$utilisateur) {
-        abort(403);
-    }
-
-    $salon = Salon::where('code', $code)->firstOrFail();
-
-    if (!$salon->actif) {
-        abort(403);
-    }
-
-    // Recuperer la participation de l'utilisateur connecte
-    $acteur = Participation::where('salon_id', $salon->id)
-        ->where('utilisateur_id', $utilisateur->id)
-        ->firstOrFail();
-
-    if (!$acteur->peutModerer()) {
-        abort(403);
-    }
-
-    // Recuperer la sanction dans le salon
-    $sanction = \App\Models\Sanction::where('salon_id', $salon->id)
-        ->where('id', $id)
-        ->firstOrFail();
-
-    // Recuperer le participant sanctionne
-    $participant = Participation::where('salon_id', $salon->id)
-        ->where('utilisateur_id', $sanction->utilisateur_id)
-        ->firstOrFail();
-
-    if ($participant->role === 'ADMIN') {
-        abort(403);
-    }
-
-    if ($acteur->role === 'MODERATEUR' && $participant->role !== 'MEMBRE') {
-        abort(403);
-    }
-
-    // Verifier que la sanction est encore active
-    if ($sanction->date_fin !== null) {
-        abort(409);
-    }
-
-    // Lever la sanction
-    $sanction->lever();
-
-    return 'Sanction levee.';
-});
+Route::post('/salon/{code}/sanction/{id}/lever', [ModerationController::class, 'leverSanction']);
 
 Route::post('/login', [\App\Http\Controllers\AuthController::class, 'login'])
     ->middleware('throttle:5,1')
@@ -256,56 +72,7 @@ Route::post('/logout', [\App\Http\Controllers\AuthController::class, 'logout'])
     ->name('logout');
 
 
-Route::post('/salon/{code}/exclure/{id}', function (Request $request, $code, $id) {
-
-    $utilisateur = $request->user();
-
-    if (!$utilisateur) {
-        abort(403);
-    }
-
-    $salon = Salon::where('code', $code)->firstOrFail();
-
-    if (!$salon->actif) {
-        abort(403);
-    }
-
-    $acteur = Participation::where('salon_id', $salon->id)
-        ->where('utilisateur_id', $utilisateur->id)
-        ->firstOrFail();
-
-    if (!$acteur->peutModerer()) {
-        abort(403);
-    }
-
-    $participant = Participation::where('salon_id', $salon->id)
-        ->where('utilisateur_id', $id)
-        ->firstOrFail();
-
-    if ($participant->role === 'ADMIN') {
-        abort(403);
-    }
-
-    if ($acteur->role === 'MODERATEUR' && $participant->role !== 'MEMBRE') {
-        abort(403);
-    }
-
-    if ($participant->exclu || $participant->banni) {
-        abort(409);
-    }
-
-    $sanction = new \App\Models\Sanction([
-        'type' => 'EXCLUSION',
-        'motif' => 'Non-respect des regles',
-        'salon_id' => $salon->id,
-        'utilisateur_id' => $id,
-        'auteur_id' => $utilisateur->id,
-    ]);
-
-    $sanction->appliquer();
-
-    return 'Participant exclu.';
-});
+Route::post('/salon/{code}/exclure/{id}', [ModerationController::class, 'exclure']);
 
 Route::post('/salon/{code}/invitation', [InvitationController::class, 'generer']);
 
@@ -326,74 +93,7 @@ Route::post('/salon/{code}/fermer', [SalonController::class, 'fermer']);
 
 Route::get('/salon/{code}/participants', [SalonController::class, 'participants']);
 
-Route::get('/salon/{code}/sanctions', function (Request $request, $code) {
-
-    // Recuperer l'utilisateur connecte
-    $utilisateur = $request->user();
-
-    if (!$utilisateur) {
-        abort(401);
-    }
-
-    // Recuperer le salon
-    $salon = Salon::where('code', $code)->firstOrFail();
-
-    if (!$salon->actif) {
-        abort(403);
-    }
-
-    // Recuperer la participation
-    $participant = Participation::where('salon_id', $salon->id)
-        ->where('utilisateur_id', $utilisateur->id)
-        ->first();
-
-    // Verifier les droits
-    if (!$participant || !$participant->peutModerer()) {
-        abort(403);
-    }
-
-    if ($utilisateur->est_invite) {
-        abort(403);
-    }
-
-    // Verifier l'acces au salon prive
-    if ($salon->visibilite === 'PRIVE' && $participant->role !== 'ADMIN') {
-        if ($request->session()->get('salon_' . $salon->id) !== $utilisateur->id) {
-            abort(403);
-        }
-    }
-
-    // Recuperer les sanctions actives
-    $sanctions = Sanction::where('salon_id', $salon->id)
-        ->whereNull('date_fin')
-        ->get();
-
-    // Preparer la liste
-    $liste = [];
-
-    foreach ($sanctions as $sanction) {
-
-        $membre = Participation::where('salon_id', $salon->id)
-            ->where('utilisateur_id', $sanction->utilisateur_id)
-            ->firstOrFail();
-
-        // Un moderateur gere uniquement les membres
-        if ($participant->role === 'MODERATEUR' && $membre->role !== 'MEMBRE') {
-            continue;
-        }
-
-        $liste[] = [
-            'id' => $sanction->id,
-            'utilisateur_id' => $sanction->utilisateur_id,
-            'pseudo' => $sanction->utilisateur->name,
-            'type' => $sanction->type,
-            'motif' => $sanction->motif,
-            'date' => $sanction->date
-        ];
-    }
-
-    return response()->json($liste);
-});
+Route::get('/salon/{code}/sanctions', [ModerationController::class, 'sanctions']);
 
 Route::post('/salon/{code}/sauvegarder', [SalonController::class, 'sauvegarder']);
 
