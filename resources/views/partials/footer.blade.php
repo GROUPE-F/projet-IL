@@ -52,7 +52,7 @@
 
         <div class="footer-bottom">
             <p>
-                &copy; {{ date('Y') }} Together.
+                &copy; {{ date('Y') }} VirtualShow.
                 Tous droits réservés.
             </p>
         </div>

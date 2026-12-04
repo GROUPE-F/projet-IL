@@ -7,7 +7,7 @@
 
     <meta name="theme-color" content="#111116">
 
-    <title>@yield('title', 'Together')</title>
+    <title>@yield('title', 'VirtualShow')</title>
 
     @vite(['resources/js/app.js', 'resources/css/app.css'])
 
