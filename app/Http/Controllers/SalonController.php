@@ -171,6 +171,10 @@ class SalonController extends Controller
             throw $e;
         }
 
+        if ($salon->visibilite === 'PRIVE') {
+            $request->session()->put('salon_' . $salon->id, $utilisateur->id);
+        }
+
         return $salon;
     }
 

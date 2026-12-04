@@ -35,6 +35,19 @@ class InvitationController extends Controller
             abort(403);
         }
 
+        if ($utilisateur->est_invite) {
+            abort(403);
+        }
+
+        // Verifier l'acces au salon prive
+        if ($salon->visibilite === 'PRIVE') {
+            if ($participant->role !== 'ADMIN') {
+                if ($request->session()->get('salon_' . $salon->id) !== $utilisateur->id) {
+                    abort(403);
+                }
+            }
+        }
+
         $invitation = $salon->genererInvitation();
 
         return response()->json([
@@ -46,7 +59,9 @@ class InvitationController extends Controller
     // Afficher une invitation
     public function afficher(Request $request, $token)
     {
-        if (!$request->user()) {
+        $utilisateur = $request->user();
+
+        if (!$utilisateur) {
             abort(401);
         }
 
@@ -59,11 +74,21 @@ class InvitationController extends Controller
 
         $salon = $invitation->salon;
 
-        if ($request->user()->est_invite && $salon->visibilite === 'PRIVE') {
+        if ($utilisateur->est_invite && $salon->visibilite === 'PRIVE') {
             abort(403);
         }
 
         if (!$salon->actif) {
+            abort(403);
+        }
+
+        // Rechercher la participation de l'utilisateur
+        $participant = Participation::where('salon_id', $salon->id)
+            ->where('utilisateur_id', $utilisateur->id)
+            ->first();
+
+        // Refuser l'affichage si l'utilisateur est banni
+        if ($participant && $participant->banni) {
             abort(403);
         }
 

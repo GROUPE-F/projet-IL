@@ -9,6 +9,24 @@ use Illuminate\Http\Request;
 
 class ModerationController extends Controller
 {
+    // Verifier l'acces au salon prive
+    private function verifierAccesPrive($request, $salon, $participant)
+    {
+        if ($salon->visibilite === 'PRIVE') {
+
+            if ($request->user()->est_invite) {
+                abort(403);
+            }
+
+            if ($participant->role !== 'ADMIN') {
+
+                if ($request->session()->get('salon_' . $salon->id) !== $request->user()->id) {
+                    abort(403);
+                }
+            }
+        }
+    }
+
     // Nommer un moderateur
     public function nommerModerateur(Request $request, $code, $id)
     {
@@ -28,9 +46,11 @@ class ModerationController extends Controller
             ->where('utilisateur_id', $utilisateur->id)
             ->first();
 
-        if (!$admin || $admin->role !== 'ADMIN' || $admin->banni || $admin->exclu) {
+        if (!$admin || $admin->role !== 'ADMIN' || !$admin->peutModerer()) {
             return response('Action non autorisée.', 403);
         }
+
+        $this->verifierAccesPrive($request, $salon, $admin);
 
         $membre = Participation::where('salon_id', $salon->id)
             ->where('utilisateur_id', $id)
@@ -46,7 +66,8 @@ class ModerationController extends Controller
 
         $membre->changerRole('MODERATEUR');
 
-        return $membre;
+        // Ne pas exposer les informations personnelles
+        return $membre->unsetRelation('utilisateur');
     }
 
     // Bannir un participant
@@ -71,6 +92,8 @@ class ModerationController extends Controller
         if (!$participant || !$participant->peutModerer()) {
             return response('Action non autorisée.', 403);
         }
+
+        $this->verifierAccesPrive($request, $salon, $participant);
 
         $membre = Participation::where('salon_id', $salon->id)
             ->where('utilisateur_id', $id)
@@ -124,6 +147,8 @@ class ModerationController extends Controller
             return response('Action non autorisée.', 403);
         }
 
+        $this->verifierAccesPrive($request, $salon, $participant);
+
         $membre = Participation::where('salon_id', $salon->id)
             ->where('utilisateur_id', $id)
             ->firstOrFail();
@@ -176,6 +201,8 @@ class ModerationController extends Controller
             abort(403);
         }
 
+        $this->verifierAccesPrive($request, $salon, $acteur);
+
         $participant = Participation::where('salon_id', $salon->id)
             ->where('utilisateur_id', $id)
             ->firstOrFail();
@@ -227,6 +254,8 @@ class ModerationController extends Controller
         if (!$acteur->peutModerer()) {
             abort(403);
         }
+
+        $this->verifierAccesPrive($request, $salon, $acteur);
 
         // Recuperer la sanction
         $sanction = Sanction::where('salon_id', $salon->id)
@@ -282,12 +311,7 @@ class ModerationController extends Controller
             abort(403);
         }
 
-        // Verifier l'acces au salon prive
-        if ($salon->visibilite === 'PRIVE' && $participant->role !== 'ADMIN') {
-            if ($request->session()->get('salon_' . $salon->id) !== $utilisateur->id) {
-                abort(403);
-            }
-        }
+        $this->verifierAccesPrive($request, $salon, $participant);
 
         // Recuperer les sanctions actives
         $sanctions = Sanction::where('salon_id', $salon->id)
