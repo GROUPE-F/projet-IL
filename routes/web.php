@@ -1,12 +1,14 @@
 <?php
 
 use App\Models\Salon;
+use App\Models\Participation;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\SalonController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\ModerationController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Cache;
 
 // Page d'accueil
 Route::view('/', 'pages.home')->name('home');
@@ -55,15 +57,62 @@ Route::post('/salon/{code}/exclure/{id}', [ModerationController::class, 'exclure
 Route::post('/salon/{code}/sanction/{id}/lever', [ModerationController::class, 'leverSanction']);
 Route::get('/salon/{code}/sanctions', [ModerationController::class, 'sanctions']);
 
-// Synchronisation de la video
-Route::post('/salon/{code}/video', function (Request $request, $code) {
+
+// Synchronisation de la video et chat
+$verifierAcces = function (Request $request, string $code, bool $ecriture = false) {
+
+    $utilisateur = $request->user();
+
+    if (!$utilisateur) {
+        abort(401, 'Vous devez vous connecter.');
+    }
+
+    $salon = Salon::where('code', $code)->firstOrFail();
+
+    if (!$salon->actif) {
+        abort(403, 'Ce salon est fermé.');
+    }
+
+    $participant = Participation::where('salon_id', $salon->id)
+        ->where('utilisateur_id', $utilisateur->id)
+        ->first();
+
+    if (!$participant || !$participant->present || $participant->banni || $participant->exclu) {
+        abort(403, 'Action non autorisée.');
+    }
+
+    if ($salon->visibilite === 'PRIVE') {
+        if ($utilisateur->est_invite
+            || $request->session()->get('salon_' . $salon->id) !== $utilisateur->id) {
+            abort(403, 'Accès au salon privé refusé.');
+        }
+    }
+
+    if ($ecriture && $participant->muet) {
+        abort(403, 'Vous êtes muet dans ce salon.');
+    }
+
+    return [$utilisateur, $salon, $participant];
+};
+
+Route::post('/salon/{code}/video', function (Request $request, $code) use ($verifierAcces) {
 
     $request->validate([
-        'etat' => 'required|in:lecture,pause',
+        'etat' => 'required|in:lecture,pause,seek',
         'position' => 'required|numeric|min:0',
     ]);
 
-    $salon = Salon::where('code', $code)->firstOrFail();
+    [$utilisateur, $salon] = $verifierAcces($request, $code);
+
+    $cle = 'salon.' . $salon->code . '.video';
+    $ancien = Cache::get($cle, ['etat' => 'pause']);
+    $etat = $request->etat === 'seek' ? $ancien['etat'] : $request->etat;
+
+    Cache::put($cle, [
+        'etat' => $etat,
+        'position' => (float) $request->position,
+        'maj' => now()->timestamp,
+    ], now()->addHours(6));
 
     event(new \App\Events\VideoStateChanged(
         $salon->code,
@@ -72,4 +121,60 @@ Route::post('/salon/{code}/video', function (Request $request, $code) {
     ));
 
     return response()->json(['ok' => true]);
+});
+
+Route::get('/salon/{code}/video', function (Request $request, $code) use ($verifierAcces) {
+
+    [$utilisateur, $salon] = $verifierAcces($request, $code);
+
+    $etat = Cache::get('salon.' . $salon->code . '.video', [
+        'etat' => 'pause',
+        'position' => 0,
+        'maj' => now()->timestamp,
+    ]);
+
+    if ($etat['etat'] === 'lecture') {
+        $etat['position'] += now()->timestamp - $etat['maj'];
+    }
+
+    return response()->json($etat);
+});
+
+Route::post('/salon/{code}/message', function (Request $request, $code) use ($verifierAcces) {
+
+    $request->validate([
+        'contenu' => 'required|string|max:255',
+    ]);
+
+    [$utilisateur, $salon] = $verifierAcces($request, $code, true);
+
+    $message = \App\Models\Message::create([
+        'salon_id' => $salon->id,
+        'utilisateur_id' => $utilisateur->id,
+        'contenu' => $request->contenu,
+        'date_envoi' => now(),
+    ]);
+
+    event(new \App\Events\MessageSent(
+        $message,
+        $salon->code,
+        $utilisateur->name ?? 'Anonyme'
+    ));
+
+    return response()->json(['ok' => true, 'id' => $message->id]);
+})->middleware('throttle:20,1');
+
+Route::get('/salon/{code}/messages', function (Request $request, $code) use ($verifierAcces) {
+
+    [$utilisateur, $salon] = $verifierAcces($request, $code);
+
+    $messages = \App\Models\Message::where('salon_id', $salon->id)
+        ->where('supprime', false)
+        ->orderBy('id', 'desc')
+        ->limit(50)
+        ->get(['id', 'utilisateur_id', 'contenu', 'date_envoi'])
+        ->reverse()
+        ->values();
+
+    return response()->json($messages);
 });
