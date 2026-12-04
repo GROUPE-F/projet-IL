@@ -33,13 +33,13 @@
                     </li>
 
                     <li class="nav-item">
-                        <a class="nav-link" href="{{ route('home') }}#about">
+                        <a class="nav-link" href="{{ route('home') }}{{ route('home') }}#about">
                             À propos
                         </a>
                     </li>
 
                     <li class="nav-item">
-                        <a class="nav-link" href="{{ route('home') }}#features">
+                        <a class="nav-link" href="{{ route('home') }}{{ route('home') }}#features">
                             Fonctionnalités
                         </a>
                     </li>
@@ -50,7 +50,21 @@
                                 + Créer un salon
                             </a>
                         </li>
+                        </a>
+                    </li>
 
+                    @auth
+                        <li class="nav-item">
+                            <a href="{{ route('salons.create') }}" class="btn btn-create">
+                                + Créer un salon
+                            </a>
+                        </li>
+
+                        <li class="nav-item">
+                            <a href="{{ route('salons.join.form') }}" class="btn btn-login">
+                                Rejoindre un salon
+                            </a>
+                        </li>
                         <li class="nav-item">
                             <a href="{{ route('salons.join.form') }}" class="btn btn-login">
                                 Rejoindre un salon

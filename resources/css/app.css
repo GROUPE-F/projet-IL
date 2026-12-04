@@ -1,6 +1,11 @@
 @import 'bootstrap/dist/css/bootstrap.min.css';
 @import 'tailwindcss';
 
+/* Correction du conflit Bootstrap / Tailwind */
+.navbar-collapse {
+    visibility: visible !important;
+}
+
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
 
@@ -46,7 +51,6 @@ a {
 /* =========================
    HEADER
 ========================= */
-
 
 .main-header {
     background: #171329;
@@ -499,6 +503,9 @@ a {
 
     .hero-actions {
         flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+        padding: 15px 0;
     }
 
     .hero-actions a {
@@ -607,6 +614,39 @@ a {
     border-color: rgba(255,255,255,0.5);
 }
 
+
+/* Ordinateur */
+@media (min-width: 992px) {
+    .main-header .navbar-expand-lg .navbar-collapse {
+        display: flex !important;
+        flex-basis: auto;
+    }
+
+    .main-header .navbar-nav {
+        flex-direction: row;
+        margin-left: auto;
+    }
+}
+
+/* Mobile et tablette */
+@media (max-width: 991.98px) {
+    .main-header .navbar-collapse {
+        flex-basis: 100%;
+    }
+
+    .main-header .navbar-nav {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+        padding: 15px 0;
+    }
+
+    .main-header .nav-item .btn {
+        display: block;
+        width: 100%;
+        text-align: center;
+    }
+}
 
 /* =========================
    FOOTER
