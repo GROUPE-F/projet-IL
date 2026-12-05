@@ -64,6 +64,38 @@
                 </button>
             </form>
 
+            <div class="mt-4">
+                <div class="text-center mb-3">
+                    <span>Ou continuer sans compte</span>
+                </div>
+
+                <form action="{{ route('invite.submit') }}" method="POST">
+                    @csrf
+
+                    <div class="mb-3">
+                        <label for="guest-name" class="form-label">Ton pseudo</label>
+                        <input
+                            type="text"
+                            id="guest-name"
+                            name="name"
+                            class="form-control"
+                            placeholder="Choisis un pseudo"
+                            value="{{ old('name') }}"
+                            maxlength="50"
+                            required
+                        >
+
+                        @error('name')
+                            <div class="text-danger mt-1">{{ $message }}</div>
+                        @enderror
+                    </div>
+
+                    <button type="submit" class="btn btn-outline-light w-100">
+                        Continuer en tant qu'invité
+                    </button>
+                </form>
+            </div>
+
             <p class="text-center mt-4 mb-0">
                 Pas encore de compte ?
                 <a href="{{ route('register.form') }}">
