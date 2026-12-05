@@ -1,6 +1,11 @@
 @import 'bootstrap/dist/css/bootstrap.min.css';
 @import 'tailwindcss';
 
+/* Correction du conflit Bootstrap / Tailwind */
+.navbar-collapse {
+    visibility: visible !important;
+}
+
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
 
@@ -46,7 +51,6 @@ a {
 /* =========================
    HEADER
 ========================= */
-
 
 .main-header {
     background: #171329;
@@ -499,6 +503,9 @@ a {
 
     .hero-actions {
         flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+        padding: 15px 0;
     }
 
     .hero-actions a {
