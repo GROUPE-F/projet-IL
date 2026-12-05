@@ -175,7 +175,7 @@ class SalonController extends Controller
             $request->session()->put('salon_' . $salon->id, $utilisateur->id);
         }
 
-        return $salon;
+        return redirect('/salon/' . $salon->code);
     }
 
     // Quitter un salon

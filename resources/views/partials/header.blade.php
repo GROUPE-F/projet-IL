@@ -46,16 +46,35 @@
                     </li>
 
                     <li class="nav-item">
-                        <a href="#" class="btn btn-create">
+                        <a href="{{ route('salons.create.form') }}" class="btn btn-create">
                             + Créer une salle
                         </a>
                     </li>
 
                     <li class="nav-item">
-                        <a href="#" class="btn btn-login">
-                            Connexion
+                        <a href="{{ route('salons.join.form') }}" class="btn btn-create">
+                            Rejoindre un salon
                         </a>
                     </li>
+
+                    @guest
+                        {{-- Utilisateur non connecté --}}
+                        <a href="{{ route('login.form') }}" class="btn btn-outline-light">
+                            Connexion
+                        </a>
+
+                        <a href="{{ route('register.form') }}" class="btn btn-primary">
+                            Inscription
+                        </a>
+                    @else
+                        {{-- Utilisateur connecté --}}
+                        <form action="{{ route('logout') }}" method="POST" class="d-inline">
+                            @csrf
+                            <button type="submit" class="btn btn-danger">
+                                Déconnexion
+                            </button>
+                        </form>
+                    @endguest
 
                 </ul>
 
