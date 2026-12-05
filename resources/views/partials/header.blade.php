@@ -53,6 +53,12 @@
 
                     <li class="nav-item">
                         <a href="{{ route('register.form') }}" class="btn btn-login">
+                            Inscription
+                        </a>
+                    </li>
+
+                    <li class="nav-item">
+                        <a href="{{ route('login.form') }}" class="btn btn-login">
                             Connexion
                         </a>
                     </li>
