@@ -52,7 +52,7 @@
                     </li>
 
                     <li class="nav-item">
-                        <a href="#" class="btn btn-login">
+                        <a href="{{ route('register') }}" class="btn btn-login">
                             Connexion
                         </a>
                     </li>
