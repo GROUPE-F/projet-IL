@@ -264,6 +264,10 @@
                     Créer ma première salle →
                 </a>
 
+                <a href="{{ route('salons.join.form') }}" class="btn btn-primary-custom">
+                    Rejoindre une salle →
+                </a>
+
             </div>
 
         </div>
