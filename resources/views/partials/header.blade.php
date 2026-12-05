@@ -46,7 +46,7 @@
                     </li>
 
                     <li class="nav-item">
-                        <a href="#" class="btn btn-create">
+                        <a href="{{ route('salons.create.form') }}" class="btn btn-create">
                             + Créer une salle
                         </a>
                     </li>
