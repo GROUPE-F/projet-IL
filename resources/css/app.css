@@ -512,3 +512,94 @@ a {
         text-align: center;
     }
 }
+
+/* =========================
+   AUTHENTIFICATION
+========================= */
+
+.auth-section {
+    min-height: 75vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 60px 15px;
+}
+
+.auth-card {
+    width: 100%;
+    max-width: 480px;
+    margin: auto;
+    padding: 40px;
+    background-color: var(--bg-secondary);
+    border: 1px solid var(--border-color);
+    border-radius: 18px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25);
+}
+
+.auth-logo {
+    font-size: 1.6rem;
+    font-weight: bold;
+    color: white;
+}
+
+.auth-card h1 {
+    font-size: 1.8rem;
+    font-weight: 700;
+    color: white;
+}
+
+.auth-description,
+.auth-footer-text {
+    color: var(--text-secondary);
+}
+
+.auth-card .form-label {
+    color: white;
+    font-weight: 500;
+}
+
+.auth-card .form-control {
+    background-color: var(--bg-primary);
+    border: 1px solid var(--border-color);
+    color: white;
+    padding: 12px;
+}
+
+.auth-card .form-control:focus {
+    background-color: var(--bg-primary);
+    border-color: var(--color-primary);
+    color: white;
+    box-shadow: 0 0 0 0.2rem rgba(139, 92, 246, 0.2);
+}
+
+.auth-card .form-control::placeholder {
+    color: #777783;
+}
+
+.btn-register {
+    background-color: var(--color-primary);
+    color: white;
+    padding: 12px;
+    font-weight: 600;
+    border-radius: 8px;
+}
+
+.btn-register:hover {
+    background-color: var(--color-primary-hover);
+    color: white;
+}
+
+.auth-footer-text a {
+    color: var(--color-primary);
+    font-weight: 600;
+}
+
+.auth-footer-text a:hover {
+    color: #a78bfa;
+}
+
+@media (max-width: 576px) {
+    .auth-card {
+        padding: 25px 20px;
+    }
+}
