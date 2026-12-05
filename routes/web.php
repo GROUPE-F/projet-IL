@@ -2,10 +2,13 @@
 
 use App\Models\Salon;
 use App\Models\Participation;
+use App\Http\Controllers\AuthController;
+use App\Http\Controllers\SalonController;
+use App\Http\Controllers\InvitationController;
+use App\Http\Controllers\ModerationController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
-use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Cache;
 
 Route::view('/', 'pages.home')->name('home'); // Page d'accueil
 Route::view('/login', 'pages.login')->name('login'); // Page de formulaire de connexion
@@ -14,141 +17,106 @@ Route::view('/invite', 'pages.invite')->name('invite'); // Page de formulaire d'
 Route::view('/create', 'pages.salons.create')->name('create'); // Page de formulaire de création d'un salon
 Route::view('/join', 'pages.salons.join')->name('join'); // Page pour rejoindre un salon
 
-Route::get('/salon/{code}', function (Request $request, $code) {
+// Authentification
+Route::post('/login', [AuthController::class, 'login'])
+    ->middleware('throttle:5,1')
+    ->name('login.submit');
+
+Route::post('/register', [AuthController::class, 'register'])
+    ->middleware('throttle:5,1')
+    ->name('register.submit');
+
+Route::post('/logout', [AuthController::class, 'logout'])
+    ->name('logout');
+
+Route::post('/invite', [AuthController::class, 'connexionInvite'])
+    ->middleware('throttle:5,1')
+    ->name('invite.submit');
+
+// Pages temporaires de test
+Route::view('/login-test', 'auth.login-test')->name('login.test');
+Route::view('/register-test', 'auth.register-test');
+Route::view('/invite-test', 'auth.invite-test');
+
+// Gestion des salons
+Route::post('/salon', [SalonController::class, 'creer']);
+Route::get('/salon/{code}', [SalonController::class, 'afficher']);
+Route::post('/salon/{code}/rejoindre', [SalonController::class, 'rejoindre']);
+Route::post('/salon/{code}/quitter', [SalonController::class, 'quitter']);
+Route::post('/salon/{code}/fermer', [SalonController::class, 'fermer']);
+Route::get('/salon/{code}/participants', [SalonController::class, 'participants']);
+Route::post('/salon/{code}/sauvegarder', [SalonController::class, 'sauvegarder']);
+Route::post('/salon/{code}/reprendre', [SalonController::class, 'reprendre']);
+
+// Gestion des invitations
+Route::post('/salon/{code}/invitation', [InvitationController::class, 'generer']);
+Route::get('/invitation/{token}', [InvitationController::class, 'afficher']);
+Route::post('/invitation/{token}', [InvitationController::class, 'utiliser']);
+
+// Gestion de la moderation
+Route::post('/salon/{code}/moderateur/{id}', [ModerationController::class, 'nommerModerateur']);
+Route::post('/salon/{code}/bannir/{id}', [ModerationController::class, 'bannir']);
+Route::post('/salon/{code}/muet/{id}', [ModerationController::class, 'rendreMuet']);
+Route::post('/salon/{code}/exclure/{id}', [ModerationController::class, 'exclure']);
+Route::post('/salon/{code}/sanction/{id}/lever', [ModerationController::class, 'leverSanction']);
+Route::get('/salon/{code}/sanctions', [ModerationController::class, 'sanctions']);
+
+
+// Synchronisation de la video et chat
+$verifierAcces = function (Request $request, string $code, bool $ecriture = false) {
 
     $utilisateur = $request->user();
 
     if (!$utilisateur) {
-        return response('Vous devez vous connecter.', 401);
+        abort(401, 'Vous devez vous connecter.');
     }
 
     $salon = Salon::where('code', $code)->firstOrFail();
 
     if (!$salon->actif) {
-        return response('Ce salon est fermé.', 403);
+        abort(403, 'Ce salon est fermé.');
     }
 
     $participant = Participation::where('salon_id', $salon->id)
         ->where('utilisateur_id', $utilisateur->id)
         ->first();
 
-    if ($participant && $participant->banni) {
-        return response('Vous êtes banni de ce salon.', 403);
+    if (!$participant || !$participant->present || $participant->banni || $participant->exclu) {
+        abort(403, 'Action non autorisée.');
     }
 
     if ($salon->visibilite === 'PRIVE') {
-        if ($request->session()->get('salon_' . $salon->id) !== $utilisateur->id) {
-            return response('Mot de passe nécessaire.', 403);
+        if ($utilisateur->est_invite
+            || $request->session()->get('salon_' . $salon->id) !== $utilisateur->id) {
+            abort(403, 'Accès au salon privé refusé.');
         }
     }
 
-    return $salon;
-});
-
-Route::post('/salon/{code}/rejoindre', function (Request $request, $code) {
-
-    $utilisateur = $request->user();
-
-    if (!$utilisateur) {
-        return response('Vous devez vous connecter.', 401);
+    if ($ecriture && $participant->muet) {
+        abort(403, 'Vous êtes muet dans ce salon.');
     }
 
-    $salon = Salon::where('code', $code)->firstOrFail();
+    return [$utilisateur, $salon, $participant];
+};
 
-    if (!$salon->actif) {
-        return response('Ce salon est fermé.', 403);
-    }
-
-    $participant = Participation::where('salon_id', $salon->id)
-        ->where('utilisateur_id', $utilisateur->id)
-        ->first();
-
-    if ($participant && $participant->banni) {
-        return response('Vous êtes banni de ce salon.', 403);
-    }
-
-    if ($salon->visibilite === 'PRIVE') {
-
-        $motDePasse = $request->post('mot_de_passe');
-
-        if (!is_string($motDePasse) || $motDePasse === '') {
-            return response('Mot de passe manquant.', 422);
-        }
-
-        if (!Hash::check($motDePasse, $salon->mot_de_passe)) {
-            return response('Mot de passe incorrect.', 403);
-        }
-    }
-
-    Participation::ajouterMembre($utilisateur->id, $salon->id);
-
-    if ($salon->visibilite === 'PRIVE') {
-        $request->session()->put('salon_' . $salon->id, $utilisateur->id);
-    }
-
-    return redirect('/salon/' . $salon->code);
-});
-
-Route::post('/salon', function (Request $request) {
-
-    $utilisateur = $request->user();
-
-    if (!$utilisateur) {
-        return response('Vous devez vous connecter.', 401);
-    }
+Route::post('/salon/{code}/video', function (Request $request, $code) use ($verifierAcces) {
 
     $request->validate([
-        'nom' => 'required|string|max:255',
-        'visibilite' => 'required',
-    ]);
-
-    if ($request->visibilite !== 'PUBLIC' && $request->visibilite !== 'PRIVE') {
-        return response('Visibilité incorrecte.', 422);
-    }
-
-    $motDePasse = null;
-
-    if ($request->visibilite === 'PRIVE') {
-
-        $request->validate([
-            'mot_de_passe' => 'required|string|max:72',
-        ]);
-
-        $motDePasse = Hash::make($request->mot_de_passe);
-    }
-
-    DB::beginTransaction();
-
-    try {
-
-        $salon = Salon::create([
-            'nom' => $request->nom,
-            'visibilite' => $request->visibilite,
-            'mot_de_passe' => $motDePasse,
-            'actif' => true,
-        ]);
-
-        Participation::ajouterCreateur($utilisateur->id, $salon->id);
-
-        DB::commit();
-
-    } catch (\Throwable $e) {
-
-        DB::rollBack();
-
-        throw $e;
-    }
-
-    return $salon;
-});
-Route::post('/salon/{code}/video', function (Request $request, $code) {
-
-    $request->validate([
-        'etat' => 'required|in:lecture,pause',
+        'etat' => 'required|in:lecture,pause,seek',
         'position' => 'required|numeric|min:0',
     ]);
 
-    $salon = Salon::where('code', $code)->firstOrFail();
+    [$utilisateur, $salon] = $verifierAcces($request, $code);
+
+    $cle = 'salon.' . $salon->code . '.video';
+    $ancien = Cache::get($cle, ['etat' => 'pause']);
+    $etat = $request->etat === 'seek' ? $ancien['etat'] : $request->etat;
+
+    Cache::put($cle, [
+        'etat' => $etat,
+        'position' => (float) $request->position,
+        'maj' => now()->timestamp,
+    ], now()->addHours(6));
 
     event(new \App\Events\VideoStateChanged(
         $salon->code,
@@ -159,83 +127,58 @@ Route::post('/salon/{code}/video', function (Request $request, $code) {
     return response()->json(['ok' => true]);
 });
 
+Route::get('/salon/{code}/video', function (Request $request, $code) use ($verifierAcces) {
 
-Route::post('/salon/{code}/moderateur/{id}', function (Request $request, $code, $id) {
+    [$utilisateur, $salon] = $verifierAcces($request, $code);
 
-    $utilisateur = $request->user();
+    $etat = Cache::get('salon.' . $salon->code . '.video', [
+        'etat' => 'pause',
+        'position' => 0,
+        'maj' => now()->timestamp,
+    ]);
 
-    if (!$utilisateur) {
-        return response('Vous devez vous connecter.', 401);
+    if ($etat['etat'] === 'lecture') {
+        $etat['position'] += now()->timestamp - $etat['maj'];
     }
 
-    $salon = Salon::where('code', $code)->firstOrFail();
-
-    if (!$salon->actif) {
-        return response('Ce salon est fermé.', 403);
-    }
-
-    $admin = Participation::where('salon_id', $salon->id)
-        ->where('utilisateur_id', $utilisateur->id)
-        ->first();
-
-    if (!$admin || $admin->role !== 'ADMIN' || $admin->banni) {
-        return response('Action non autorisée.', 403);
-    }
-
-    $membre = Participation::where('salon_id', $salon->id)
-        ->where('utilisateur_id', $id)
-        ->firstOrFail();
-
-    if ($membre->role !== 'MEMBRE' || $membre->banni) {
-        return response('Action impossible.', 403);
-    }
-
-    $membre->role = 'MODERATEUR';
-    $membre->save();
-
-    return $membre;
+    return response()->json($etat);
 });
 
-Route::post('/salon/{code}/bannir/{id}', function (Request $request, $code, $id) {
+Route::post('/salon/{code}/message', function (Request $request, $code) use ($verifierAcces) {
 
-    $utilisateur = $request->user();
+    $request->validate([
+        'contenu' => 'required|string|max:255',
+    ]);
 
-    if (!$utilisateur) {
-        return response('Vous devez vous connecter.', 401);
-    }
+    [$utilisateur, $salon] = $verifierAcces($request, $code, true);
 
-    $salon = Salon::where('code', $code)->firstOrFail();
+    $message = \App\Models\Message::create([
+        'salon_id' => $salon->id,
+        'utilisateur_id' => $utilisateur->id,
+        'contenu' => $request->contenu,
+        'date_envoi' => now(),
+    ]);
 
-    if (!$salon->actif) {
-        return response('Ce salon est fermé.', 403);
-    }
+    event(new \App\Events\MessageSent(
+        $message,
+        $salon->code,
+        $utilisateur->name ?? 'Anonyme'
+    ));
 
-    $participant = Participation::where('salon_id', $salon->id)
-        ->where('utilisateur_id', $utilisateur->id)
-        ->first();
+    return response()->json(['ok' => true, 'id' => $message->id]);
+})->middleware('throttle:20,1');
 
-    if (!$participant || $participant->banni) {
-        return response('Action non autorisée.', 403);
-    }
+Route::get('/salon/{code}/messages', function (Request $request, $code) use ($verifierAcces) {
 
-    if ($participant->role !== 'ADMIN' && $participant->role !== 'MODERATEUR') {
-        return response('Action non autorisée.', 403);
-    }
+    [$utilisateur, $salon] = $verifierAcces($request, $code);
 
-    $membre = Participation::where('salon_id', $salon->id)
-        ->where('utilisateur_id', $id)
-        ->firstOrFail();
+    $messages = \App\Models\Message::where('salon_id', $salon->id)
+        ->where('supprime', false)
+        ->orderBy('id', 'desc')
+        ->limit(50)
+        ->get(['id', 'utilisateur_id', 'contenu', 'date_envoi'])
+        ->reverse()
+        ->values();
 
-    if ($membre->role === 'ADMIN') {
-        return response('Impossible de bannir un administrateur.', 403);
-    }
-
-    if ($participant->role === 'MODERATEUR' && $membre->role !== 'MEMBRE') {
-        return response('Action non autorisée.', 403);
-    }
-
-    $membre->banni = true;
-    $membre->save();
-
-    return 'Participant banni.';
+    return response()->json($messages);
 });
