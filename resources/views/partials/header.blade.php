@@ -51,6 +51,12 @@
                         </a>
                     </li>
 
+                    <li class="nav-item">
+                        <a href="{{ route('salons.join.form') }}" class="btn btn-create">
+                            Rejoindre un salon
+                        </a>
+                    </li>
+
                     @guest
                         {{-- Utilisateur non connecté --}}
                         <a href="{{ route('login.form') }}" class="btn btn-outline-light">
