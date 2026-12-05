@@ -51,17 +51,24 @@
                         </a>
                     </li>
 
-                    <li class="nav-item">
-                        <a href="{{ route('register.form') }}" class="btn btn-login">
-                            Inscription
-                        </a>
-                    </li>
-
-                    <li class="nav-item">
-                        <a href="{{ route('login.form') }}" class="btn btn-login">
+                    @guest
+                        {{-- Utilisateur non connecté --}}
+                        <a href="{{ route('login.form') }}" class="btn btn-outline-light">
                             Connexion
                         </a>
-                    </li>
+
+                        <a href="{{ route('register.form') }}" class="btn btn-primary">
+                            Inscription
+                        </a>
+                    @else
+                        {{-- Utilisateur connecté --}}
+                        <form action="{{ route('logout') }}" method="POST" class="d-inline">
+                            @csrf
+                            <button type="submit" class="btn btn-danger">
+                                Déconnexion
+                            </button>
+                        </form>
+                    @endguest
 
                 </ul>
 
