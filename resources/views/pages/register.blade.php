@@ -110,7 +110,7 @@
             <div class="text-center mt-4">
                 <p class="auth-footer-text">
                     Tu as déjà un compte ?
-                    <a href="{{ route('login') }}">Connecte-toi</a>
+                    <a href="{{ route('login.form') }}">Connecte-toi</a>
                 </p>
             </div>
 

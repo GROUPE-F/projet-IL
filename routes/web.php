@@ -12,8 +12,7 @@ use Illuminate\Support\Facades\Cache;
 
 Route::view('/', 'pages.home')->name('home'); // Page d'accueil
 Route::view('/register', 'pages.register')->name('register.form'); // Page de formulaire d'inscription
-
-//Route::view('/login', 'pages.login')->name('login'); // Page de formulaire de connexion
+Route::view('/login', 'pages.login')->name('login.form'); // Page de formulaire de connexion
 
 //Route::view('/register', 'pages.register')->name('register.form');
 
