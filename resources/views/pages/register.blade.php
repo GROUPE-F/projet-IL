@@ -21,7 +21,7 @@
                 </p>
             </div>
 
-            <form action="{{ route('register') }}" method="POST">
+            <form action="{{ route('register.submit') }}" method="POST">
                 @csrf
 
                 <div class="mb-3">
