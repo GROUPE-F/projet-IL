@@ -379,6 +379,87 @@
     }
 
     // --------------------------------------------------
+    // Charger et afficher les vrais participants du salon
+    // --------------------------------------------------
+
+    async function chargerParticipants() {
+        try {
+            const response = await fetch(participantsUrl, {
+                method: 'GET',
+                headers: {
+                    'Accept': 'application/json'
+                },
+                credentials: 'same-origin'
+            });
+
+            if (!response.ok) {
+                throw new Error(`Erreur HTTP ${response.status}`);
+            }
+
+            const participants = await response.json();
+
+            participantsList.replaceChildren();
+
+            if (!Array.isArray(participants) || participants.length === 0) {
+                const message = document.createElement('p');
+                message.textContent = 'Aucun participant présent.';
+                participantsList.appendChild(message);
+                return;
+            }
+
+            const roles = {
+                ADMIN: 'Administrateur',
+                MODERATEUR: 'Modérateur',
+                MEMBRE: 'Membre'
+            };
+
+            participants.forEach(personne => {
+                const ligne = document.createElement('div');
+                ligne.className = 'participant';
+
+                const avatar = document.createElement('div');
+                avatar.className = 'avatar';
+                avatar.textContent = (personne.pseudo || '?')
+                    .trim()
+                    .charAt(0)
+                    .toUpperCase();
+
+                const informations = document.createElement('div');
+
+                const pseudo = document.createElement('strong');
+                pseudo.textContent = personne.pseudo || 'Utilisateur';
+
+                const role = document.createElement('div');
+                role.className = 'status';
+                role.textContent = roles[personne.role] || personne.role || 'Membre';
+
+                const statut = document.createElement('div');
+                statut.style.fontSize = '12px';
+                statut.style.color = '#aeb5c8';
+                statut.textContent = personne.muet
+                    ? '🔇 En sourdine'
+                    : '● Connecté';
+
+                if (personne.est_invite) {
+                    statut.textContent += ' · Invité';
+                }
+
+                informations.append(pseudo, role, statut);
+                ligne.append(avatar, informations);
+                participantsList.appendChild(ligne);
+            });
+
+        } catch (error) {
+            console.error('Erreur chargement participants :', error);
+
+            participantsList.replaceChildren();
+            const message = document.createElement('p');
+            message.textContent = 'Impossible de charger les participants.';
+            participantsList.appendChild(message);
+        }
+    }
+
+    // --------------------------------------------------
     // Envoyer un message au serveur
     // --------------------------------------------------
 
@@ -485,10 +566,19 @@
         });
 
     // --------------------------------------------------
-    // Démarrer le chat
+    // Démarrer le chat et charger les participants
     // --------------------------------------------------
 
     chargerMessages();
+    chargerParticipants();
+
+    // Actualiser la liste des participants toutes les 15 secondes
+    const participantsRefresh = setInterval(chargerParticipants, 15000);
+
+    // Arrêter l'actualisation lorsque la page est quittée
+    window.addEventListener('pagehide', () => {
+        clearInterval(participantsRefresh);
+    });
 
 </script>
 
