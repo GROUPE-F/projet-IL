@@ -313,61 +313,109 @@
 </main>
 
 <script>
-    // Gestion des onglets
-    document.querySelectorAll('.tab').forEach(button => {
-        button.addEventListener('click', () => {
+    
+    // Code du salon transmis par Laravel
+    const code = @json($salon->code);
+    const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
 
-            document.querySelectorAll('.tab').forEach(tab => {
-                tab.classList.remove('active');
-            });
-
-            document.querySelectorAll('.panel').forEach(panel => {
-                panel.classList.remove('active');
-            });
-
-            button.classList.add('active');
-
-            document.getElementById(
-                button.dataset.tab
-            ).classList.add('active');
-        });
-    });
-
-    // Chat de démonstration local
     const chatForm = document.getElementById('chatForm');
     const messageInput = document.getElementById('messageInput');
     const messages = document.getElementById('messages');
 
-    chatForm.addEventListener('submit', event => {
+    // Afficher un message sans utiliser innerHTML
+    function afficherMessage(message) {
+    const element = document.createElement('div');
+    element.className = 'message';
+
+    const auteur = document.createElement('strong');
+
+    auteur.textContent = message.auteur
+        ?? `Utilisateur #${message.utilisateur_id ?? ''}`;
+
+    const contenu = document.createElement('p');
+    contenu.textContent = message.contenu ?? '';
+
+    element.append(auteur, contenu);
+    messages.appendChild(element);
+    messages.scrollTop = messages.scrollHeight;
+    }
+
+    // Charger l'historique
+    async function chargerMessages() {
+        try {
+            const response = await fetch(`/salon/${code}/messages`, {
+                headers: { 'Accept': 'application/json' }
+            });
+
+            if (!response.ok) {
+                throw new Error(`Erreur HTTP ${response.status}`);
+            }
+
+            const data = await response.json();
+            const historique = Array.isArray(data)
+                ? data
+                : (data.messages ?? data.data ?? []);
+
+            messages.replaceChildren();
+            historique.forEach(afficherMessage);
+        } catch (error) {
+            console.error('Erreur chargement historique :', error);
+        }
+    }
+
+    // Envoyer un message au serveur
+    chatForm.addEventListener('submit', async (event) => {
         event.preventDefault();
 
-        const message = messageInput.value.trim();
+        const contenu = messageInput.value.trim();
+        if (!contenu) return;
 
-        if (!message) return;
+        try {
+            const response = await fetch(`/salon/${code}/message`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': csrfToken,
+                    'Accept': 'application/json'
+                },
+                body: JSON.stringify({ contenu })
+            });
 
-        const messageElement = document.createElement('div');
-        messageElement.className = 'message';
+            if (!response.ok) {
+                const erreur = await response.text();
+                throw new Error(`Erreur HTTP ${response.status} : ${erreur}`);
+            }
 
-        const author = document.createElement('strong');
-        author.textContent = 'Florian';
-
-        const content = document.createElement('p');
-        content.textContent = message;
-
-        messageElement.append(author, content);
-        messages.appendChild(messageElement);
-
-        messageInput.value = '';
-        messages.scrollTop = messages.scrollHeight;
+            messageInput.value = '';
+        } catch (error) {
+            console.error('Erreur envoi message :', error);
+            alert("Le message n'a pas pu être envoyé.");
+        }
     });
 
-    // Commandes vidéo : placeholders pour la future intégration
-    document.getElementById('playButton').addEventListener('click', () => {
-        alert('La commande Lecture sera connectée au lecteur synchronisé.');
-    });
+    // Écouter les nouveaux messages en direct
+    if (window.Echo) {
+        window.Echo.channel('salon.' + code)
+            .listen('MessageSent', (event) => {
+                afficherMessage(event);
+            });
+    } else {
+        console.error("Laravel Echo n'est pas initialisé.");
+    }
 
-    document.getElementById('pauseButton').addEventListener('click', () => {
-        alert('La commande Pause sera connectée au lecteur synchronisé.');
+    // Gestion des onglets
+    document.querySelectorAll('.tab').forEach(button => {
+        button.addEventListener('click', () => {
+            document.querySelectorAll('.tab').forEach(tab =>
+                tab.classList.remove('active')
+            );
+            document.querySelectorAll('.panel').forEach(panel =>
+                panel.classList.remove('active')
+            );
+
+            button.classList.add('active');
+            document.getElementById(button.dataset.tab).classList.add('active');
+        });
     });
 
     // Copier le lien du salon
@@ -379,6 +427,9 @@
             alert('Impossible de copier le lien.');
         }
     });
+
+    // Démarrer le chat
+    chargerMessages();
 </script>
 
 </body>
