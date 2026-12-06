@@ -260,8 +260,12 @@
                     votre prochaine soirée vidéo.
                 </p>
 
-                <a href="#" class="btn btn-primary-custom">
+                <a href="{{ route('salons.create.form') }}" class="btn btn-primary-custom">
                     Créer ma première salle →
+                </a>
+
+                <a href="{{ route('salons.join.form') }}" class="btn btn-primary-custom">
+                    Rejoindre une salle →
                 </a>
 
             </div>

@@ -10,8 +10,21 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Cache;
 
-// Page d'accueil
-Route::view('/', 'pages.home')->name('home');
+Route::view('/', 'pages.home')->name('home'); // Page d'accueil
+Route::view('/register', 'pages.register')->name('register.form'); // Page de formulaire d'inscription
+Route::view('/login', 'pages.login')->name('login.form'); // Page de formulaire de connexion
+Route::view('/create', 'pages.salons.create') // Page de formulaire de création d'un salon
+    ->middleware('auth')
+    ->name('salons.create.form');
+Route::view('/join', 'pages.salons.join') // Page pour rejoindre un salon
+    ->middleware('auth')
+    ->name('salons.join.form');
+
+//Route::view('/register', 'pages.register')->name('register.form');
+
+//Route::view('/invite', 'pages.invite')->name('invite'); // Page de formulaire d'invitation
+//
+
 
 // Authentification
 Route::post('/login', [AuthController::class, 'login'])
@@ -36,8 +49,13 @@ Route::view('/invite-test', 'auth.invite-test');
 
 // Gestion des salons
 Route::post('/salon', [SalonController::class, 'creer']);
+Route::post('/salons/creer', [SalonController::class, 'creer'])
+    ->middleware('auth')
+    ->name('salons.create.submit');
 Route::get('/salon/{code}', [SalonController::class, 'afficher']);
-Route::post('/salon/{code}/rejoindre', [SalonController::class, 'rejoindre']);
+Route::post('/salon/{code}/rejoindre', [SalonController::class, 'rejoindre'])
+    ->middleware('auth')
+    ->name('salons.join.submit');
 Route::post('/salon/{code}/quitter', [SalonController::class, 'quitter']);
 Route::post('/salon/{code}/fermer', [SalonController::class, 'fermer']);
 Route::get('/salon/{code}/participants', [SalonController::class, 'participants']);
