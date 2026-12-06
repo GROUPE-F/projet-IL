@@ -198,16 +198,18 @@
 
 <header class="header">
     <div class="logo">VirtualShow</div>
+
     <div class="room-info">
         Salon : {{ $salon->nom ?? 'Démonstration' }}
     </div>
+
     <span class="status">● En ligne</span>
 </header>
 
 <main class="container">
 
     <section class="video-section">
-        <h2> Salle de visionnage</h2>
+        <h2>Salle de visionnage</h2>
 
         <div class="video-container">
             <iframe
@@ -224,8 +226,8 @@
         </div>
 
         <p style="color:#aeb5c8;font-size:13px;">
-            Les commandes de synchronisation seront intégrées
-            ultérieurement.
+            Les commandes de synchronisation vidéo seront intégrées
+            dans une prochaine étape.
         </p>
     </section>
 
@@ -254,6 +256,7 @@
                     id="messageInput"
                     placeholder="Écrire un message..."
                     autocomplete="off"
+                    maxlength="255"
                     required>
 
                 <button type="submit">Envoyer</button>
@@ -265,28 +268,8 @@
 
             <h3>Participants</h3>
 
-            <div class="participant">
-                <div class="avatar">F</div>
-                <div>
-                    <strong>Florian</strong>
-                    <div class="status">● Connecté</div>
-                </div>
-            </div>
-
-            <div class="participant">
-                <div class="avatar">A</div>
-                <div>
-                    <strong>Alice</strong>
-                    <div class="status">● Connectée</div>
-                </div>
-            </div>
-
-            <div class="participant">
-                <div class="avatar">T</div>
-                <div>
-                    <strong>Thomas</strong>
-                    <div class="status">● Connecté</div>
-                </div>
+            <div id="participantsList">
+                <p>Chargement des participants...</p>
             </div>
 
         </section>
@@ -313,38 +296,64 @@
 </main>
 
 <script>
-    
-    // Code du salon transmis par Laravel
+    // --------------------------------------------------
+    // Configuration des URL générées par Laravel
+    // --------------------------------------------------
+
     const code = @json($salon->code);
-    const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
+
+    const messagesUrl = @json(url('/salon/'.$salon->code.'/messages'));
+    const messageUrl = @json(url('/salon/'.$salon->code.'/message'));
+    const participantsUrl = @json(url('/salon/'.$salon->code.'/participants'));
+    const videoUrl = @json(url('/salon/'.$salon->code.'/video'));
+
+    const csrfToken = document
+        .querySelector('meta[name="csrf-token"]')
+        .content;
+
+    // --------------------------------------------------
+    // Éléments HTML
+    // --------------------------------------------------
 
     const chatForm = document.getElementById('chatForm');
     const messageInput = document.getElementById('messageInput');
     const messages = document.getElementById('messages');
+    const participantsList = document.getElementById('participantsList');
 
-    // Afficher un message sans utiliser innerHTML
+    // --------------------------------------------------
+    // Afficher un message de manière sécurisée
+    // --------------------------------------------------
+
     function afficherMessage(message) {
-    const element = document.createElement('div');
-    element.className = 'message';
+        const element = document.createElement('div');
+        element.className = 'message';
 
-    const auteur = document.createElement('strong');
+        const auteur = document.createElement('strong');
 
-    auteur.textContent = message.auteur
-        ?? `Utilisateur #${message.utilisateur_id ?? ''}`;
+        auteur.textContent =
+            message.auteur ??
+            `Utilisateur #${message.utilisateur_id ?? ''}`;
 
-    const contenu = document.createElement('p');
-    contenu.textContent = message.contenu ?? '';
+        const contenu = document.createElement('p');
+        contenu.textContent = message.contenu ?? '';
 
-    element.append(auteur, contenu);
-    messages.appendChild(element);
-    messages.scrollTop = messages.scrollHeight;
+        element.append(auteur, contenu);
+        messages.appendChild(element);
+
+        messages.scrollTop = messages.scrollHeight;
     }
 
-    // Charger l'historique
+    // --------------------------------------------------
+    // Charger l'historique des messages
+    // --------------------------------------------------
+
     async function chargerMessages() {
         try {
-            const response = await fetch(`/salon/${code}/messages`, {
-                headers: { 'Accept': 'application/json' }
+            const response = await fetch(messagesUrl, {
+                headers: {
+                    'Accept': 'application/json'
+                },
+                credentials: 'same-origin'
             });
 
             if (!response.ok) {
@@ -352,50 +361,79 @@
             }
 
             const data = await response.json();
+
             const historique = Array.isArray(data)
                 ? data
                 : (data.messages ?? data.data ?? []);
 
             messages.replaceChildren();
+
             historique.forEach(afficherMessage);
+
         } catch (error) {
-            console.error('Erreur chargement historique :', error);
+            console.error(
+                'Erreur chargement historique :',
+                error
+            );
         }
     }
 
+    // --------------------------------------------------
     // Envoyer un message au serveur
+    // --------------------------------------------------
+
     chatForm.addEventListener('submit', async (event) => {
         event.preventDefault();
 
         const contenu = messageInput.value.trim();
-        if (!contenu) return;
+
+        if (!contenu) {
+            return;
+        }
 
         try {
-            const response = await fetch(`/salon/${code}/message`, {
+            const response = await fetch(messageUrl, {
                 method: 'POST',
+
                 headers: {
                     'Content-Type': 'application/json',
                     'X-CSRF-TOKEN': csrfToken,
                     'Accept': 'application/json'
                 },
-                body: JSON.stringify({ contenu })
+
+                credentials: 'same-origin',
+
+                body: JSON.stringify({
+                    contenu: contenu
+                })
             });
 
             if (!response.ok) {
                 const erreur = await response.text();
-                throw new Error(`Erreur HTTP ${response.status} : ${erreur}`);
+
+                throw new Error(
+                    `Erreur HTTP ${response.status} : ${erreur}`
+                );
             }
 
             messageInput.value = '';
+
         } catch (error) {
             console.error('Erreur envoi message :', error);
+
             alert("Le message n'a pas pu être envoyé.");
         }
     });
 
-    // Écouter les nouveaux messages en direct
+    // --------------------------------------------------
+    // Écouter les nouveaux messages avec Laravel Echo
+    // Canal public temporaire : à adapter après confirmation
+    // de Meriem pour les canaux privés.
+    // --------------------------------------------------
+
     if (window.Echo) {
-        window.Echo.channel('salon.' + code)
+        window.Echo
+            .channel('salon.' + code)
             .listen('MessageSent', (event) => {
                 afficherMessage(event);
             });
@@ -403,33 +441,55 @@
         console.error("Laravel Echo n'est pas initialisé.");
     }
 
+    // --------------------------------------------------
     // Gestion des onglets
+    // --------------------------------------------------
+
     document.querySelectorAll('.tab').forEach(button => {
         button.addEventListener('click', () => {
-            document.querySelectorAll('.tab').forEach(tab =>
-                tab.classList.remove('active')
-            );
-            document.querySelectorAll('.panel').forEach(panel =>
-                panel.classList.remove('active')
-            );
+
+            document.querySelectorAll('.tab').forEach(tab => {
+                tab.classList.remove('active');
+            });
+
+            document.querySelectorAll('.panel').forEach(panel => {
+                panel.classList.remove('active');
+            });
 
             button.classList.add('active');
-            document.getElementById(button.dataset.tab).classList.add('active');
+
+            document
+                .getElementById(button.dataset.tab)
+                .classList.add('active');
         });
     });
 
+    // --------------------------------------------------
     // Copier le lien du salon
-    document.getElementById('copyButton').addEventListener('click', async () => {
-        try {
-            await navigator.clipboard.writeText(window.location.href);
-            alert('Lien du salon copié !');
-        } catch (error) {
-            alert('Impossible de copier le lien.');
-        }
-    });
+    // --------------------------------------------------
 
+    document.getElementById('copyButton')
+        .addEventListener('click', async () => {
+
+            try {
+                await navigator.clipboard.writeText(
+                    window.location.href
+                );
+
+                alert('Lien du salon copié !');
+
+            } catch (error) {
+                console.error(error);
+                alert('Impossible de copier le lien.');
+            }
+        });
+
+    // --------------------------------------------------
     // Démarrer le chat
+    // --------------------------------------------------
+
     chargerMessages();
+
 </script>
 
 </body>
