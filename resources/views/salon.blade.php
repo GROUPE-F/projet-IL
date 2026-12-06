@@ -213,7 +213,8 @@
 
         <div class="video-container">
             <iframe
-                src="https://www.youtube-nocookie.com/embed/jfKfPfyJRdk"
+                id="youtubePlayer"
+                src="https://www.youtube-nocookie.com/embed/jfKfPfyJRdk?enablejsapi=1&origin={{ urlencode(url('/')) }}"
                 title="Lecteur vidéo VirtualShow"
                 allow="autoplay; encrypted-media; picture-in-picture"
                 allowfullscreen>
@@ -225,9 +226,8 @@
             <button type="button" id="pauseButton">⏸ Pause</button>
         </div>
 
-        <p style="color:#aeb5c8;font-size:13px;">
-            Les commandes de synchronisation vidéo seront intégrées
-            dans une prochaine étape.
+        <p id="videoStatus" style="color:#aeb5c8;font-size:13px;" role="status" aria-live="polite">
+            Connexion au lecteur vidéo...
         </p>
     </section>
 
@@ -319,6 +319,170 @@
     const messageInput = document.getElementById('messageInput');
     const messages = document.getElementById('messages');
     const participantsList = document.getElementById('participantsList');
+    const playButton = document.getElementById('playButton');
+    const pauseButton = document.getElementById('pauseButton');
+    const videoStatus = document.getElementById('videoStatus');
+
+    // --------------------------------------------------
+    // Lecteur YouTube et synchronisation avec le serveur
+    // --------------------------------------------------
+
+    let youtubePlayer = null;
+    let youtubePlayerReady = false;
+    let ignoreSeekDetection = false;
+    let lastVideoSample = null;
+
+    playButton.disabled = true;
+    pauseButton.disabled = true;
+
+    function positionVideo() {
+        if (!youtubePlayerReady) return 0;
+        return Math.max(0, Number(youtubePlayer.getCurrentTime()) || 0);
+    }
+
+    function normaliserEtatVideo(data) {
+        const etat = data?.etat ?? data?.state ?? data?.video?.etat ?? data?.data?.etat;
+        const position = data?.position ?? data?.currentTime ?? data?.video?.position ?? data?.data?.position ?? 0;
+
+        return {
+            etat: typeof etat === 'string' ? etat.toLowerCase() : null,
+            position: Number.isFinite(Number(position)) ? Math.max(0, Number(position)) : 0
+        };
+    }
+
+    async function envoyerEtatVideo(etat, position = positionVideo()) {
+        try {
+            const response = await fetch(videoUrl, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': csrfToken,
+                    'Accept': 'application/json'
+                },
+                credentials: 'same-origin',
+                body: JSON.stringify({
+                    etat: etat,
+                    position: Math.max(0, Number(position) || 0)
+                })
+            });
+
+            if (!response.ok) {
+                const detail = await response.text();
+                throw new Error(`Erreur HTTP ${response.status} : ${detail}`);
+            }
+        } catch (error) {
+            console.error('Erreur synchronisation vidéo :', error);
+            videoStatus.textContent = 'Impossible de synchroniser la vidéo avec le serveur.';
+        }
+    }
+
+    function appliquerEtatVideo(data) {
+        if (!youtubePlayerReady) return;
+
+        const etatVideo = normaliserEtatVideo(data);
+        if (!['lecture', 'pause', 'seek'].includes(etatVideo.etat)) return;
+
+        ignoreSeekDetection = true;
+        if (etatVideo.etat === 'seek' || Math.abs(positionVideo() - etatVideo.position) > 2) {
+            youtubePlayer.seekTo(etatVideo.position, true);
+        }
+
+        if (etatVideo.etat === 'lecture') {
+            youtubePlayer.playVideo();
+        } else if (etatVideo.etat === 'pause') {
+            youtubePlayer.pauseVideo();
+        }
+
+        lastVideoSample = { position: etatVideo.position, time: Date.now() };
+        window.setTimeout(() => { ignoreSeekDetection = false; }, 1200);
+    }
+
+    async function chargerEtatVideo() {
+        try {
+            const response = await fetch(videoUrl, {
+                method: 'GET',
+                headers: { 'Accept': 'application/json' },
+                credentials: 'same-origin'
+            });
+
+            if (!response.ok) {
+                throw new Error(`Erreur HTTP ${response.status}`);
+            }
+
+            appliquerEtatVideo(await response.json());
+            videoStatus.textContent = 'Lecteur connecté au salon.';
+        } catch (error) {
+            console.error('Erreur récupération état vidéo :', error);
+            videoStatus.textContent = 'Lecteur prêt, mais état vidéo indisponible.';
+        }
+    }
+
+    function initialiserLecteurYouTube() {
+        const iframe = document.getElementById('youtubePlayer');
+        if (!window.YT || !window.YT.Player || !iframe) {
+            videoStatus.textContent = 'Le lecteur YouTube n’a pas pu être chargé.';
+            return;
+        }
+
+        youtubePlayer = new window.YT.Player(iframe, {
+            events: {
+                onReady: async () => {
+                    youtubePlayerReady = true;
+                    playButton.disabled = false;
+                    pauseButton.disabled = false;
+                    videoStatus.textContent = 'Lecteur prêt. Synchronisation du salon...';
+                    await chargerEtatVideo();
+                    lastVideoSample = { position: positionVideo(), time: Date.now() };
+                },
+                onError: (event) => {
+                    console.error('Erreur du lecteur YouTube :', event.data);
+                    videoStatus.textContent = 'Erreur lors du chargement de la vidéo YouTube.';
+                }
+            }
+        });
+    }
+
+    window.onYouTubeIframeAPIReady = initialiserLecteurYouTube;
+
+    const youtubeApi = document.createElement('script');
+    youtubeApi.src = 'https://www.youtube.com/iframe_api';
+    youtubeApi.async = true;
+    youtubeApi.onerror = () => {
+        videoStatus.textContent = 'Impossible de charger l’API YouTube.';
+    };
+    document.head.appendChild(youtubeApi);
+
+    playButton.addEventListener('click', async () => {
+        if (!youtubePlayerReady) return;
+        youtubePlayer.playVideo();
+        await envoyerEtatVideo('lecture');
+    });
+
+    pauseButton.addEventListener('click', async () => {
+        if (!youtubePlayerReady) return;
+        youtubePlayer.pauseVideo();
+        await envoyerEtatVideo('pause');
+    });
+
+    // Détecter les déplacements effectués directement dans la barre YouTube,
+    // y compris lorsque la vidéo est en pause.
+    const seekDetection = window.setInterval(() => {
+        if (!youtubePlayerReady || ignoreSeekDetection) return;
+
+        const maintenant = Date.now();
+        const position = positionVideo();
+        if (lastVideoSample) {
+            const duree = (maintenant - lastVideoSample.time) / 1000;
+            const etatLecteur = youtubePlayer.getPlayerState();
+            const progressionAttendue = etatLecteur === window.YT.PlayerState.PLAYING ? duree : 0;
+            const progressionReelle = position - lastVideoSample.position;
+
+            if (Math.abs(progressionReelle - progressionAttendue) > 2.5) {
+                envoyerEtatVideo('seek', position);
+            }
+        }
+        lastVideoSample = { position, time: maintenant };
+    }, 700);
 
     // --------------------------------------------------
     // Afficher un message de manière sécurisée
@@ -517,6 +681,9 @@
             .channel('salon.' + code)
             .listen('MessageSent', (event) => {
                 afficherMessage(event);
+            })
+            .listen('VideoStateChanged', (event) => {
+                appliquerEtatVideo(event);
             });
     } else {
         console.error("Laravel Echo n'est pas initialisé.");
@@ -578,6 +745,7 @@
     // Arrêter l'actualisation lorsque la page est quittée
     window.addEventListener('pagehide', () => {
         clearInterval(participantsRefresh);
+        clearInterval(seekDetection);
     });
 
 </script>
