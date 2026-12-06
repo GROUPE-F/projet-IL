@@ -48,7 +48,8 @@ Route::view('/register-test', 'auth.register-test');
 Route::view('/invite-test', 'auth.invite-test');
 
 // Gestion des salons
-Route::post('/salon', [SalonController::class, 'creer'])
+Route::post('/salon', [SalonController::class, 'creer']);
+Route::post('/salons/creer', [SalonController::class, 'creer'])
     ->middleware('auth')
     ->name('salons.create.submit');
 Route::get('/salon/{code}', [SalonController::class, 'afficher']);
