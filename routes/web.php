@@ -19,7 +19,6 @@ Route::view('/create', 'pages.salons.create') // Page de formulaire de création
 Route::view('/join', 'pages.salons.join') // Page pour rejoindre un salon
     ->middleware('auth')
     ->name('salons.join.form');
-Route::view('/salon/{code}')->name('pages.salons.show');
 
 // Authentification
 Route::post('/login', [AuthController::class, 'login'])

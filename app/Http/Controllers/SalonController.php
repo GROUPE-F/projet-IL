@@ -52,7 +52,7 @@ class SalonController extends Controller
             }
         }
 
-        return $salon;
+        return view('pages.salon', compact('salon', 'participant'));
     }
 
     // Rejoindre un salon
