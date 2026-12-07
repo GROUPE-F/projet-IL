@@ -20,12 +20,6 @@ Route::view('/join', 'pages.salons.join') // Page pour rejoindre un salon
     ->middleware('auth')
     ->name('salons.join.form');
 
-//Route::view('/register', 'pages.register')->name('register.form');
-
-//Route::view('/invite', 'pages.invite')->name('invite'); // Page de formulaire d'invitation
-//
-
-
 // Authentification
 Route::post('/login', [AuthController::class, 'login'])
     ->middleware('throttle:5,1')
@@ -48,7 +42,8 @@ Route::view('/register-test', 'auth.register-test');
 Route::view('/invite-test', 'auth.invite-test');
 
 // Gestion des salons
-Route::post('/salon', [SalonController::class, 'creer'])
+Route::post('/salon', [SalonController::class, 'creer']);
+Route::post('/salons/creer', [SalonController::class, 'creer'])
     ->middleware('auth')
     ->name('salons.create.submit');
 Route::get('/salon/{code}', [SalonController::class, 'afficher']);

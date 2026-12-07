@@ -175,7 +175,11 @@ class SalonController extends Controller
             $request->session()->put('salon_' . $salon->id, $utilisateur->id);
         }
 
-        return redirect('/salon/' . $salon->code);
+        // Rediriger si la creation vient du formulaire
+        if ($request->routeIs('salons.create.submit')) {
+            return redirect('/salon/' . $salon->code);
+        }
+        return $salon;
     }
 
     // Quitter un salon
