@@ -19,6 +19,7 @@ Route::view('/create', 'pages.salons.create') // Page de formulaire de création
 Route::view('/join', 'pages.salons.join') // Page pour rejoindre un salon
     ->middleware('auth')
     ->name('salons.join.form');
+Route::view('/salon/{code}')->name('pages.salons.show');
 
 // Authentification
 Route::post('/login', [AuthController::class, 'login'])
@@ -68,7 +69,6 @@ Route::post('/salon/{code}/muet/{id}', [ModerationController::class, 'rendreMuet
 Route::post('/salon/{code}/exclure/{id}', [ModerationController::class, 'exclure']);
 Route::post('/salon/{code}/sanction/{id}/lever', [ModerationController::class, 'leverSanction']);
 Route::get('/salon/{code}/sanctions', [ModerationController::class, 'sanctions']);
-
 
 // Synchronisation de la video et chat
 $verifierAcces = function (Request $request, string $code, bool $ecriture = false) {
