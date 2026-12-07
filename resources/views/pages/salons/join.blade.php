@@ -10,7 +10,7 @@
             <div class="card p-4">
             <h1 class="text-center mb-4">Rejoindre un salon</h1>
 
-            <form id="join-form" method="POST">
+            <form id="join-form" method="POST" action="{{ route('salons.join.submit') }}">
                 @csrf
 
                 <div class="mb-3">
