@@ -61,7 +61,9 @@
             return;
         }
 
-        this.action = `/salon/${encodeURIComponent(code)}/rejoindre`;
+        const url = @json(route('salons.join.submit',['code' => '__CODE__']));
+
+        this.action = url.replace('__CODE__', encodeURIComponent(code));
     });
 </script>
 
