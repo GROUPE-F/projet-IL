@@ -1,505 +1,349 @@
+
 @extends('layouts.app')
 
 @section('title', 'VirtualShow - Salon')
 
 @section('content')
-
 <style>
-        * {
-            box-sizing: border-box;
-        }
+    * { box-sizing: border-box; }
 
-        body {
-            margin: 0;
-            font-family: Arial, sans-serif;
-            background: #10131d;
-            color: #fff;
-        }
+    .salon-page {
+        min-height: 80vh;
+        padding: 24px;
+        background: #10131d;
+        color: #fff;
+        font-family: Arial, sans-serif;
+    }
 
-        .header {
-            height: 70px;
-            padding: 0 30px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            background: #191e2c;
-            border-bottom: 1px solid #303748;
-        }
+    .salon-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        padding: 18px 22px;
+        margin-bottom: 20px;
+        background: #191e2c;
+        border: 1px solid #303748;
+        border-radius: 12px;
+    }
 
-        .logo {
-            font-size: 24px;
-            font-weight: bold;
-            color: #8b7cff;
-        }
+    .salon-header h1 {
+        margin: 0;
+        color: #a99cff;
+        font-size: 22px;
+    }
 
-        .room-info {
-            color: #b7bdd0;
-            font-size: 14px;
-        }
+    .salon-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 360px;
+        gap: 20px;
+        max-width: 1500px;
+        margin: auto;
+    }
 
-        .container {
-            max-width: 1500px;
-            margin: auto;
-            padding: 25px;
-            display: grid;
-            grid-template-columns: minmax(0, 1fr) 340px;
-            gap: 25px;
-        }
+    .salon-card {
+        min-width: 0;
+        padding: 20px;
+        background: #191e2c;
+        border: 1px solid #303748;
+        border-radius: 12px;
+    }
 
-        .video-section,
-        .sidebar {
-            background: #191e2c;
-            border: 1px solid #303748;
-            border-radius: 12px;
-            padding: 20px;
-        }
+    .video-frame {
+        width: 100%;
+        aspect-ratio: 16 / 9;
+        border: 0;
+        border-radius: 10px;
+        background: #080a10;
+    }
 
-        .video-section h2 {
-            margin-top: 0;
-        }
+    .tabs {
+        display: flex;
+        gap: 5px;
+        margin-bottom: 18px;
+        border-bottom: 1px solid #303748;
+    }
 
-        .video-container {
-            position: relative;
-            width: 100%;
-            aspect-ratio: 16 / 9;
-            background: #080a10;
-            border-radius: 10px;
-            overflow: hidden;
-        }
+    .tab {
+        flex: 1;
+        padding: 12px 6px;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+        color: #aeb5c8;
+        cursor: pointer;
+    }
 
-        .video-container iframe {
-            width: 100%;
-            height: 100%;
-            border: 0;
-        }
+    .tab.active {
+        color: #a99cff;
+        border-bottom: 2px solid #8b7cff;
+    }
 
-        .video-controls {
-            display: flex;
-            gap: 12px;
-            margin-top: 20px;
-        }
+    .panel { display: none; }
+    .panel.active { display: block; }
 
-        button {
-            cursor: pointer;
-            border: none;
-            border-radius: 7px;
-            padding: 11px 16px;
-            background: #7564ee;
-            color: white;
-            font-weight: bold;
-        }
+    .messages {
+        height: 340px;
+        overflow-y: auto;
+        padding: 8px;
+        margin-bottom: 14px;
+        background: #111622;
+        border-radius: 8px;
+    }
 
-        button:hover {
-            background: #6251d8;
-        }
+    .message {
+        padding: 10px;
+        margin-bottom: 9px;
+        overflow-wrap: anywhere;
+        background: #252c3c;
+        border-radius: 8px;
+    }
 
-        .tabs {
-            display: flex;
-            gap: 5px;
-            margin-bottom: 20px;
-            border-bottom: 1px solid #303748;
-        }
+    .message strong {
+        display: block;
+        margin-bottom: 5px;
+        color: #a99cff;
+    }
 
-        .tab {
-            background: transparent;
-            color: #aeb5c8;
-            padding: 12px 8px;
-            flex: 1;
-        }
+    .message p { margin: 0; }
 
-        .tab.active {
-            color: #a99cff;
-            border-bottom: 2px solid #8b7cff;
-        }
+    .chat-form {
+        display: flex;
+        gap: 8px;
+    }
 
-        .panel {
-            display: none;
-        }
+    .chat-form input {
+        flex: 1;
+        min-width: 0;
+        padding: 12px;
+        color: white;
+        background: #252c3c;
+        border: 1px solid #40495e;
+        border-radius: 7px;
+    }
 
-        .panel.active {
-            display: block;
-        }
+    .salon-page button.send-button,
+    .salon-page button.action-button {
+        padding: 11px 15px;
+        color: white;
+        background: #7564ee;
+        border: 0;
+        border-radius: 7px;
+        cursor: pointer;
+    }
 
-        .participant {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            padding: 12px 0;
-            border-bottom: 1px solid #303748;
-        }
+    .salon-page button:disabled {
+        opacity: .5;
+        cursor: not-allowed;
+    }
 
-        .avatar {
-            width: 35px;
-            height: 35px;
-            border-radius: 50%;
-            background: #7564ee;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            font-weight: bold;
-        }
+    .participant {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 0;
+        border-bottom: 1px solid #303748;
+    }
 
-        .messages {
-            height: 300px;
-            overflow-y: auto;
-            margin-bottom: 15px;
-        }
+    .avatar {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 38px;
+        height: 38px;
+        flex-shrink: 0;
+        color: white;
+        background: #7564ee;
+        border-radius: 50%;
+        font-weight: bold;
+    }
 
-        .message {
-            background: #252c3c;
-            padding: 10px;
-            margin-bottom: 10px;
-            border-radius: 8px;
-            overflow-wrap: anywhere;
-        }
+    .participant-status {
+        margin-top: 4px;
+        color: #aeb5c8;
+        font-size: 12px;
+    }
 
-        .message strong {
-            color: #a99cff;
-        }
+    .connection-status {
+        margin: 10px 0;
+        color: #aeb5c8;
+        font-size: 13px;
+    }
 
-        .chat-form {
-            display: flex;
-            gap: 7px;
-        }
+    .connection-status.connected { color: #64d99b; }
+    .connection-status.error { color: #ff8585; }
 
-        .chat-form input {
-            width: 100%;
-            min-width: 0;
-            padding: 12px;
-            border: 1px solid #40495e;
-            border-radius: 7px;
-            background: #252c3c;
-            color: white;
-        }
+    @media (max-width: 850px) {
+        .salon-grid { grid-template-columns: 1fr; }
+        .salon-page { padding: 12px; }
+    }
+</style>
 
-        .status {
-            color: #64d99b;
-            font-size: 13px;
-        }
+<div class="salon-page">
+    <header class="salon-header">
+        <h1>VirtualShow</h1>
+        <span>Salon : {{ $salon->nom }}</span>
+    </header>
 
-        @media (max-width: 850px) {
-            .container {
-                grid-template-columns: 1fr;
-                padding: 12px;
-            }
+    <main class="salon-grid">
+        <section class="salon-card">
+            <h2>Salle de visionnage</h2>
 
-            .header {
-                padding: 0 15px;
-            }
-        }
-    </style>
-
-<main class="container">
-
-    <section class="video-section">
-        <h2>Salle de visionnage</h2>
-
-        <div class="video-container">
             <iframe
-                id="youtubePlayer"
-                src="https://www.youtube-nocookie.com/embed/jfKfPfyJRdk?enablejsapi=1&origin={{ urlencode(url('/')) }}"
+                class="video-frame"
+                src="https://www.youtube-nocookie.com/embed/jfKfPfyJRdk"
                 title="Lecteur vidéo VirtualShow"
                 allow="autoplay; encrypted-media; picture-in-picture"
                 allowfullscreen>
             </iframe>
-        </div>
+        </section>
 
-        <div class="video-controls">
-            <button type="button" id="playButton">▶ Lecture</button>
-            <button type="button" id="pauseButton">⏸ Pause</button>
-        </div>
+        <aside class="salon-card">
+            <nav class="tabs">
+                <button type="button" class="tab active" data-tab="chat">
+                    Chat
+                </button>
+                <button type="button" class="tab" data-tab="users">
+                    Membres
+                </button>
+                <button type="button" class="tab" data-tab="management">
+                    Gestion
+                </button>
+            </nav>
 
-        <p id="videoStatus" style="color:#aeb5c8;font-size:13px;" role="status" aria-live="polite">
-            Connexion au lecteur vidéo...
-        </p>
-    </section>
+            <section class="panel active" id="chat">
+                <h2>Discussion</h2>
 
-    <aside class="sidebar">
+                <p id="chatStatus" class="connection-status">
+                    Connexion au chat en temps réel...
+                </p>
 
-        <div class="tabs">
-            <button class="tab active" data-tab="chat">Chat</button>
-            <button class="tab" data-tab="users">Membres</button>
-            <button class="tab" data-tab="management">Gestion</button>
-        </div>
-
-        <section class="panel active" id="chat">
-
-            <h3>Discussion</h3>
-
-            <div class="messages" id="messages">
-                <div class="message">
-                    <strong>VirtualShow</strong>
-                    <p>Bienvenue dans le salon !</p>
+                <div
+                    class="messages"
+                    id="messages"
+                    aria-live="polite"
+                    aria-label="Messages du salon">
                 </div>
-            </div>
 
-            <form class="chat-form" id="chatForm">
-                <input
-                    type="text"
-                    id="messageInput"
-                    placeholder="Écrire un message..."
-                    autocomplete="off"
-                    maxlength="255"
-                    required>
+                <form class="chat-form" id="chatForm">
+                    <input
+                        type="text"
+                        id="messageInput"
+                        maxlength="255"
+                        placeholder="Écrire un message..."
+                        autocomplete="off"
+                        required>
 
-                <button type="submit">Envoyer</button>
-            </form>
+                    <button class="send-button" id="sendButton" type="submit">
+                        Envoyer
+                    </button>
+                </form>
+            </section>
 
-        </section>
+            <section class="panel" id="users">
+                <h2>Participants</h2>
+                <div id="participantsList">
+                    Chargement des participants...
+                </div>
+            </section>
 
-        <section class="panel" id="users">
+            <section class="panel" id="management">
+                <h2>Gestion du salon</h2>
 
-            <h3>Participants</h3>
-
-            <div id="participantsList">
-                <p>Chargement des participants...</p>
-            </div>
-
-        </section>
-
-        <section class="panel" id="management">
-
-            <h3>Gestion du salon</h3>
-
-            <p>Paramètres du salon</p>
-
-            <button type="button" id="copyButton">
-                Copier le lien du salon
-            </button>
-
-            <p style="color:#aeb5c8;font-size:13px;">
-                Les paramètres avancés seront ajoutés
-                lors de l'intégration avec le back-end.
-            </p>
-
-        </section>
-
-    </aside>
-
-</main>
+                <button type="button" class="action-button" id="copyButton">
+                    Copier le lien du salon
+                </button>
+            </section>
+        </aside>
+    </main>
+</div>
 
 <script>
-    // --------------------------------------------------
-    // Configuration des URL générées par Laravel
-    // --------------------------------------------------
+(() => {
+    'use strict';
 
+    // URLs générées par Laravel : compatibles avec le chemin du serveur.
     const code = @json($salon->code);
-
     const messagesUrl = @json(url('/salon/'.$salon->code.'/messages'));
     const messageUrl = @json(url('/salon/'.$salon->code.'/message'));
     const participantsUrl = @json(url('/salon/'.$salon->code.'/participants'));
-    const videoUrl = @json(url('/salon/'.$salon->code.'/video'));
+    const csrfToken = @json(csrf_token());
 
-    const csrfToken = document
-        .querySelector('meta[name="csrf-token"]')
-        .content;
-
-    // --------------------------------------------------
-    // Éléments HTML
-    // --------------------------------------------------
-
+    const messagesElement = document.getElementById('messages');
     const chatForm = document.getElementById('chatForm');
     const messageInput = document.getElementById('messageInput');
-    const messages = document.getElementById('messages');
+    const sendButton = document.getElementById('sendButton');
+    const chatStatus = document.getElementById('chatStatus');
     const participantsList = document.getElementById('participantsList');
-    const playButton = document.getElementById('playButton');
-    const pauseButton = document.getElementById('pauseButton');
-    const videoStatus = document.getElementById('videoStatus');
 
-    // --------------------------------------------------
-    // Lecteur YouTube et synchronisation avec le serveur
-    // --------------------------------------------------
+    // Conserve les messages par identifiant pour éviter les doublons.
+    const messagesById = new Map();
+    let temporaryId = 0;
 
-    let youtubePlayer = null;
-    let youtubePlayerReady = false;
-    let ignoreSeekDetection = false;
-    let lastVideoSample = null;
+    function afficherMessages() {
+        const messages = Array.from(messagesById.values());
 
-    playButton.disabled = true;
-    pauseButton.disabled = true;
+        messages.sort((a, b) => {
+            const dateA = new Date(a.date_envoi || 0).getTime();
+            const dateB = new Date(b.date_envoi || 0).getTime();
 
-    function positionVideo() {
-        if (!youtubePlayerReady) return 0;
-        return Math.max(0, Number(youtubePlayer.getCurrentTime()) || 0);
-    }
-
-    function normaliserEtatVideo(data) {
-        const etat = data?.etat ?? data?.state ?? data?.video?.etat ?? data?.data?.etat;
-        const position = data?.position ?? data?.currentTime ?? data?.video?.position ?? data?.data?.position ?? 0;
-
-        return {
-            etat: typeof etat === 'string' ? etat.toLowerCase() : null,
-            position: Number.isFinite(Number(position)) ? Math.max(0, Number(position)) : 0
-        };
-    }
-
-    async function envoyerEtatVideo(etat, position = positionVideo()) {
-        try {
-            const response = await fetch(videoUrl, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRF-TOKEN': csrfToken,
-                    'Accept': 'application/json'
-                },
-                credentials: 'same-origin',
-                body: JSON.stringify({
-                    etat: etat,
-                    position: Math.max(0, Number(position) || 0)
-                })
-            });
-
-            if (!response.ok) {
-                const detail = await response.text();
-                throw new Error(`Erreur HTTP ${response.status} : ${detail}`);
-            }
-        } catch (error) {
-            console.error('Erreur synchronisation vidéo :', error);
-            videoStatus.textContent = 'Impossible de synchroniser la vidéo avec le serveur.';
-        }
-    }
-
-    function appliquerEtatVideo(data) {
-        if (!youtubePlayerReady) return;
-
-        const etatVideo = normaliserEtatVideo(data);
-        if (!['lecture', 'pause', 'seek'].includes(etatVideo.etat)) return;
-
-        ignoreSeekDetection = true;
-        if (etatVideo.etat === 'seek' || Math.abs(positionVideo() - etatVideo.position) > 2) {
-            youtubePlayer.seekTo(etatVideo.position, true);
-        }
-
-        if (etatVideo.etat === 'lecture') {
-            youtubePlayer.playVideo();
-        } else if (etatVideo.etat === 'pause') {
-            youtubePlayer.pauseVideo();
-        }
-
-        lastVideoSample = { position: etatVideo.position, time: Date.now() };
-        window.setTimeout(() => { ignoreSeekDetection = false; }, 1200);
-    }
-
-    async function chargerEtatVideo() {
-        try {
-            const response = await fetch(videoUrl, {
-                method: 'GET',
-                headers: { 'Accept': 'application/json' },
-                credentials: 'same-origin'
-            });
-
-            if (!response.ok) {
-                throw new Error(`Erreur HTTP ${response.status}`);
-            }
-
-            appliquerEtatVideo(await response.json());
-            videoStatus.textContent = 'Lecteur connecté au salon.';
-        } catch (error) {
-            console.error('Erreur récupération état vidéo :', error);
-            videoStatus.textContent = 'Lecteur prêt, mais état vidéo indisponible.';
-        }
-    }
-
-    function initialiserLecteurYouTube() {
-        const iframe = document.getElementById('youtubePlayer');
-        if (!window.YT || !window.YT.Player || !iframe) {
-            videoStatus.textContent = 'Le lecteur YouTube n’a pas pu être chargé.';
-            return;
-        }
-
-        youtubePlayer = new window.YT.Player(iframe, {
-            events: {
-                onReady: async () => {
-                    youtubePlayerReady = true;
-                    playButton.disabled = false;
-                    pauseButton.disabled = false;
-                    videoStatus.textContent = 'Lecteur prêt. Synchronisation du salon...';
-                    await chargerEtatVideo();
-                    lastVideoSample = { position: positionVideo(), time: Date.now() };
-                },
-                onError: (event) => {
-                    console.error('Erreur du lecteur YouTube :', event.data);
-                    videoStatus.textContent = 'Erreur lors du chargement de la vidéo YouTube.';
-                }
-            }
+            if (dateA !== dateB) return dateA - dateB;
+            return Number(a.id || 0) - Number(b.id || 0);
         });
-    }
 
-    window.onYouTubeIframeAPIReady = initialiserLecteurYouTube;
+        const etaitEnBas =
+            messagesElement.scrollHeight -
+            messagesElement.scrollTop -
+            messagesElement.clientHeight < 60;
 
-    const youtubeApi = document.createElement('script');
-    youtubeApi.src = 'https://www.youtube.com/iframe_api';
-    youtubeApi.async = true;
-    youtubeApi.onerror = () => {
-        videoStatus.textContent = 'Impossible de charger l’API YouTube.';
-    };
-    document.head.appendChild(youtubeApi);
+        messagesElement.replaceChildren();
 
-    playButton.addEventListener('click', async () => {
-        if (!youtubePlayerReady) return;
-        youtubePlayer.playVideo();
-        await envoyerEtatVideo('lecture');
-    });
+        messages.forEach(message => {
+            const bloc = document.createElement('div');
+            bloc.className = 'message';
 
-    pauseButton.addEventListener('click', async () => {
-        if (!youtubePlayerReady) return;
-        youtubePlayer.pauseVideo();
-        await envoyerEtatVideo('pause');
-    });
+            const auteur = document.createElement('strong');
+            auteur.textContent =
+                message.auteur ||
+                (message.utilisateur_id
+                    ? `Utilisateur #${message.utilisateur_id}`
+                    : 'Utilisateur');
 
-    // Détecter les déplacements effectués directement dans la barre YouTube,
-    // y compris lorsque la vidéo est en pause.
-    const seekDetection = window.setInterval(() => {
-        if (!youtubePlayerReady || ignoreSeekDetection) return;
+            const contenu = document.createElement('p');
+            contenu.textContent = message.contenu || '';
 
-        const maintenant = Date.now();
-        const position = positionVideo();
-        if (lastVideoSample) {
-            const duree = (maintenant - lastVideoSample.time) / 1000;
-            const etatLecteur = youtubePlayer.getPlayerState();
-            const progressionAttendue = etatLecteur === window.YT.PlayerState.PLAYING ? duree : 0;
-            const progressionReelle = position - lastVideoSample.position;
+            bloc.append(auteur, contenu);
+            messagesElement.appendChild(bloc);
+        });
 
-            if (Math.abs(progressionReelle - progressionAttendue) > 2.5) {
-                envoyerEtatVideo('seek', position);
-            }
+        if (etaitEnBas) {
+            messagesElement.scrollTop = messagesElement.scrollHeight;
         }
-        lastVideoSample = { position, time: maintenant };
-    }, 700);
-
-    // --------------------------------------------------
-    // Afficher un message de manière sécurisée
-    // --------------------------------------------------
-
-    function afficherMessage(message) {
-        const element = document.createElement('div');
-        element.className = 'message';
-
-        const auteur = document.createElement('strong');
-
-        auteur.textContent =
-            message.auteur ??
-            `Utilisateur #${message.utilisateur_id ?? ''}`;
-
-        const contenu = document.createElement('p');
-        contenu.textContent = message.contenu ?? '';
-
-        element.append(auteur, contenu);
-        messages.appendChild(element);
-
-        messages.scrollTop = messages.scrollHeight;
     }
 
-    // --------------------------------------------------
-    // Charger l'historique des messages
-    // --------------------------------------------------
+    function ajouterMessage(message) {
+        if (!message || typeof message.contenu !== 'string') return;
+
+        // Les événements et l'historique contiennent normalement un ID.
+        if (message.id !== undefined && message.id !== null) {
+            const id = String(message.id);
+
+            if (messagesById.has(id)) return;
+
+            messagesById.set(id, message);
+        } else {
+            // Repli si l'API ne fournit pas d'identifiant.
+            messagesById.set(`temp-${++temporaryId}`, message);
+        }
+
+        afficherMessages();
+    }
 
     async function chargerMessages() {
         try {
             const response = await fetch(messagesUrl, {
-                headers: {
-                    'Accept': 'application/json'
-                },
+                method: 'GET',
+                headers: { 'Accept': 'application/json' },
                 credentials: 'same-origin'
             });
 
@@ -513,29 +357,58 @@
                 ? data
                 : (data.messages ?? data.data ?? []);
 
-            messages.replaceChildren();
-
-            historique.forEach(afficherMessage);
-
+            // Fusionner avec les événements déjà reçus pendant le chargement.
+            historique.forEach(ajouterMessage);
         } catch (error) {
-            console.error(
-                'Erreur chargement historique :',
-                error
-            );
+            console.error('Erreur de chargement des messages :', error);
+            chatStatus.textContent =
+                'Impossible de charger l’historique des messages.';
+            chatStatus.className = 'connection-status error';
         }
     }
 
-    // --------------------------------------------------
-    // Charger et afficher les vrais participants du salon
-    // --------------------------------------------------
+    chatForm.addEventListener('submit', async event => {
+        event.preventDefault();
+
+        const contenu = messageInput.value.trim();
+        if (!contenu) return;
+
+        sendButton.disabled = true;
+
+        try {
+            const response = await fetch(messageUrl, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': csrfToken,
+                    'Accept': 'application/json'
+                },
+                credentials: 'same-origin',
+                body: JSON.stringify({ contenu })
+            });
+
+            if (!response.ok) {
+                const detail = await response.text();
+                throw new Error(`Erreur HTTP ${response.status} : ${detail}`);
+            }
+
+            messageInput.value = '';
+            messageInput.focus();
+
+            // Ne pas ajouter le message ici :
+            // il sera affiché par l'événement Reverb MessageSent.
+        } catch (error) {
+            console.error('Erreur lors de l’envoi :', error);
+            alert("Le message n'a pas pu être envoyé.");
+        } finally {
+            sendButton.disabled = false;
+        }
+    });
 
     async function chargerParticipants() {
         try {
             const response = await fetch(participantsUrl, {
-                method: 'GET',
-                headers: {
-                    'Accept': 'application/json'
-                },
+                headers: { 'Accept': 'application/json' },
                 credentials: 'same-origin'
             });
 
@@ -543,14 +416,16 @@
                 throw new Error(`Erreur HTTP ${response.status}`);
             }
 
-            const participants = await response.json();
+            const data = await response.json();
+            const participants = Array.isArray(data)
+                ? data
+                : (data.participants ?? data.data ?? []);
 
             participantsList.replaceChildren();
 
-            if (!Array.isArray(participants) || participants.length === 0) {
-                const message = document.createElement('p');
-                message.textContent = 'Aucun participant présent.';
-                participantsList.appendChild(message);
+            if (!participants.length) {
+                participantsList.textContent =
+                    'Aucun participant présent.';
                 return;
             }
 
@@ -566,10 +441,8 @@
 
                 const avatar = document.createElement('div');
                 avatar.className = 'avatar';
-                avatar.textContent = (personne.pseudo || '?')
-                    .trim()
-                    .charAt(0)
-                    .toUpperCase();
+                avatar.textContent =
+                    (personne.pseudo || '?').trim().charAt(0).toUpperCase();
 
                 const informations = document.createElement('div');
 
@@ -577,12 +450,12 @@
                 pseudo.textContent = personne.pseudo || 'Utilisateur';
 
                 const role = document.createElement('div');
-                role.className = 'status';
-                role.textContent = roles[personne.role] || personne.role || 'Membre';
+                role.className = 'participant-status';
+                role.textContent =
+                    roles[personne.role] || personne.role || 'Membre';
 
                 const statut = document.createElement('div');
-                statut.style.fontSize = '12px';
-                statut.style.color = '#aeb5c8';
+                statut.className = 'participant-status';
                 statut.textContent = personne.muet
                     ? '🔇 En sourdine'
                     : '● Connecté';
@@ -595,142 +468,96 @@
                 ligne.append(avatar, informations);
                 participantsList.appendChild(ligne);
             });
-
         } catch (error) {
             console.error('Erreur chargement participants :', error);
-
-            participantsList.replaceChildren();
-            const message = document.createElement('p');
-            message.textContent = 'Impossible de charger les participants.';
-            participantsList.appendChild(message);
+            participantsList.textContent =
+                'Impossible de charger les participants.';
         }
     }
 
-    // --------------------------------------------------
-    // Envoyer un message au serveur
-    // --------------------------------------------------
+    // Echo est importé par resources/js/app.js.
+    // On attend son initialisation car le script Vite peut s'exécuter
+    // après ce script Blade.
+    async function attendreEcho() {
+        for (let tentative = 0; tentative < 100; tentative++) {
+            if (window.Echo) return window.Echo;
+            await new Promise(resolve => setTimeout(resolve, 100));
+        }
 
-    chatForm.addEventListener('submit', async (event) => {
-        event.preventDefault();
+        return null;
+    }
 
-        const contenu = messageInput.value.trim();
+    async function connecterAuSalon() {
+        const echo = await attendreEcho();
 
-        if (!contenu) {
+        if (!echo) {
+            chatStatus.textContent =
+                "Laravel Echo n'est pas initialisé. Vérifie resources/js/app.js.";
+            chatStatus.className = 'connection-status error';
+            console.error('window.Echo est absent après 10 secondes.');
             return;
         }
 
         try {
-            const response = await fetch(messageUrl, {
-                method: 'POST',
+            echo.channel('salon.' + code)
+                .listen('MessageSent', event => {
+                    console.log('Événement MessageSent reçu :', event);
+                    ajouterMessage(event);
+                });
 
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRF-TOKEN': csrfToken,
-                    'Accept': 'application/json'
-                },
+            chatStatus.textContent =
+                'Écoute des nouveaux messages activée.';
+            chatStatus.className = 'connection-status connected';
 
-                credentials: 'same-origin',
-
-                body: JSON.stringify({
-                    contenu: contenu
-                })
-            });
-
-            if (!response.ok) {
-                const erreur = await response.text();
-
-                throw new Error(
-                    `Erreur HTTP ${response.status} : ${erreur}`
-                );
-            }
-
-            messageInput.value = '';
-
+            console.log('Abonnement au canal salon.' + code);
         } catch (error) {
-            console.error('Erreur envoi message :', error);
-
-            alert("Le message n'a pas pu être envoyé.");
+            console.error('Erreur abonnement Echo :', error);
+            chatStatus.textContent =
+                'Impossible de s’abonner au canal du salon.';
+            chatStatus.className = 'connection-status error';
         }
-    });
-
-    // --------------------------------------------------
-    // Écouter les nouveaux messages avec Laravel Echo
-    // Canal public temporaire : à adapter après confirmation
-    // de Meriem pour les canaux privés.
-    // --------------------------------------------------
-
-    if (window.Echo) {
-        window.Echo
-            .channel('salon.' + code)
-            .listen('MessageSent', (event) => {
-                afficherMessage(event);
-            })
-            .listen('VideoStateChanged', (event) => {
-                appliquerEtatVideo(event);
-            });
-    } else {
-        console.error("Laravel Echo n'est pas initialisé.");
     }
 
-    // --------------------------------------------------
-    // Gestion des onglets
-    // --------------------------------------------------
-
+    // Gestion des onglets.
     document.querySelectorAll('.tab').forEach(button => {
         button.addEventListener('click', () => {
-
             document.querySelectorAll('.tab').forEach(tab => {
-                tab.classList.remove('active');
+                tab.classList.toggle('active', tab === button);
             });
 
             document.querySelectorAll('.panel').forEach(panel => {
-                panel.classList.remove('active');
+                panel.classList.toggle(
+                    'active',
+                    panel.id === button.dataset.tab
+                );
             });
-
-            button.classList.add('active');
-
-            document
-                .getElementById(button.dataset.tab)
-                .classList.add('active');
         });
     });
 
-    // --------------------------------------------------
-    // Copier le lien du salon
-    // --------------------------------------------------
+    // Copier le lien du salon.
+    document.getElementById('copyButton').addEventListener('click', async () => {
+        try {
+            await navigator.clipboard.writeText(window.location.href);
+            alert('Lien du salon copié !');
+        } catch (error) {
+            console.error('Erreur copie du lien :', error);
+            alert('Impossible de copier le lien.');
+        }
+    });
 
-    document.getElementById('copyButton')
-        .addEventListener('click', async () => {
-
-            try {
-                await navigator.clipboard.writeText(
-                    window.location.href
-                );
-
-                alert('Lien du salon copié !');
-
-            } catch (error) {
-                console.error(error);
-                alert('Impossible de copier le lien.');
-            }
-        });
-
-    // --------------------------------------------------
-    // Démarrer le chat et charger les participants
-    // --------------------------------------------------
-
+    // D'abord s'abonner à Reverb, puis charger l'historique.
+    connecterAuSalon();
     chargerMessages();
     chargerParticipants();
 
-    // Actualiser la liste des participants toutes les 15 secondes
-    const participantsRefresh = setInterval(chargerParticipants, 15000);
+    const participantsRefresh = window.setInterval(
+        chargerParticipants,
+        15000
+    );
 
-    // Arrêter l'actualisation lorsque la page est quittée
     window.addEventListener('pagehide', () => {
         clearInterval(participantsRefresh);
-        clearInterval(seekDetection);
     });
-
+})();
 </script>
-
 @endsection
