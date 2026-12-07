@@ -44,12 +44,19 @@
                             Fonctionnalités
                         </a>
                     </li>
+                    
+                    @guest
 
+                    @else
+                    @if (!Auth::user()->est_invite)
                     <li class="nav-item">
                         <a href="{{ route('salons.create.form') }}" class="btn btn-create">
                             + Créer une salle
                         </a>
                     </li>
+                    @endif
+                    @endguest
+                    
 
                     <li class="nav-item">
                         <a href="{{ route('salons.join.form') }}" class="btn btn-create">

@@ -10,7 +10,7 @@
             <div class="card p-4">
             <h1 class="text-center mb-4">Rejoindre un salon</h1>
 
-            <form id="join-form" method="POST" action="{{ route('salons.join.submit') }}">
+            <form id="join-form" method="POST">
                 @csrf
 
                 <div class="mb-3">
@@ -61,7 +61,9 @@
             return;
         }
 
-        this.action = `/salon/${encodeURIComponent(code)}/rejoindre`;
+        const url = @json(route('salons.join.submit',['code' => '__CODE__']));
+
+        this.action = url.replace('__CODE__', encodeURIComponent(code));
     });
 </script>
 
