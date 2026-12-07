@@ -180,13 +180,18 @@ Route::get('/salon/{code}/messages', function (Request $request, $code) use ($ve
 
     [$utilisateur, $salon] = $verifierAcces($request, $code);
 
-    $messages = \App\Models\Message::where('salon_id', $salon->id)
-        ->where('supprime', false)
-        ->orderBy('id', 'desc')
+    $requete = \App\Models\Message::where('messages.salon_id', $salon->id)
+        ->where('messages.supprime', false)
+        ->leftJoin('users', 'users.id', '=', 'messages.utilisateur_id');
+
+    if ($request->filled('apres')) {
+        $requete->where('messages.id', '>', (int) $request->query('apres'));
+    }
+
+    $messages = $requete->orderBy('messages.id', 'desc')
         ->limit(50)
-        ->get(['id', 'utilisateur_id', 'contenu', 'date_envoi'])
+        ->get(['messages.id', 'messages.utilisateur_id', 'users.name as auteur', 'messages.contenu', 'messages.date_envoi'])
         ->reverse()
         ->values();
-
     return response()->json($messages);
 });
