@@ -20,12 +20,6 @@ Route::view('/join', 'pages.salons.join') // Page pour rejoindre un salon
     ->middleware('auth')
     ->name('salons.join.form');
 
-//Route::view('/register', 'pages.register')->name('register.form');
-
-//Route::view('/invite', 'pages.invite')->name('invite'); // Page de formulaire d'invitation
-//
-
-
 // Authentification
 Route::post('/login', [AuthController::class, 'login'])
     ->middleware('throttle:5,1')
