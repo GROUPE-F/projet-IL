@@ -215,7 +215,7 @@
                 <h2>Discussion</h2>
 
                 <p id="chatStatus" class="connection-status">
-                    Connexion au chat en temps réel...
+                    Actualisation automatique des messages...
                 </p>
 
                 <div
@@ -344,7 +344,8 @@
             const response = await fetch(messagesUrl, {
                 method: 'GET',
                 headers: { 'Accept': 'application/json' },
-                credentials: 'same-origin'
+				credentials: 'same-origin',
+				cache: 'no-store'
             });
 
             if (!response.ok) {
@@ -393,10 +394,10 @@
             }
 
             messageInput.value = '';
-            messageInput.focus();
+			messageInput.focus();
 
-            // Ne pas ajouter le message ici :
-            // il sera affiché par l'événement Reverb MessageSent.
+			// Récupérer immédiatement le message enregistré
+			await chargerMessages();
         } catch (error) {
             console.error('Erreur lors de l’envoi :', error);
             alert("Le message n'a pas pu être envoyé.");
@@ -475,49 +476,6 @@
         }
     }
 
-    // Echo est importé par resources/js/app.js.
-    // On attend son initialisation car le script Vite peut s'exécuter
-    // après ce script Blade.
-    async function attendreEcho() {
-        for (let tentative = 0; tentative < 100; tentative++) {
-            if (window.Echo) return window.Echo;
-            await new Promise(resolve => setTimeout(resolve, 100));
-        }
-
-        return null;
-    }
-
-    async function connecterAuSalon() {
-        const echo = await attendreEcho();
-
-        if (!echo) {
-            chatStatus.textContent =
-                "Laravel Echo n'est pas initialisé. Vérifie resources/js/app.js.";
-            chatStatus.className = 'connection-status error';
-            console.error('window.Echo est absent après 10 secondes.');
-            return;
-        }
-
-        try {
-            echo.channel('salon.' + code)
-                .listen('MessageSent', event => {
-                    console.log('Événement MessageSent reçu :', event);
-                    ajouterMessage(event);
-                });
-
-            chatStatus.textContent =
-                'Écoute des nouveaux messages activée.';
-            chatStatus.className = 'connection-status connected';
-
-            console.log('Abonnement au canal salon.' + code);
-        } catch (error) {
-            console.error('Erreur abonnement Echo :', error);
-            chatStatus.textContent =
-                'Impossible de s’abonner au canal du salon.';
-            chatStatus.className = 'connection-status error';
-        }
-    }
-
     // Gestion des onglets.
     document.querySelectorAll('.tab').forEach(button => {
         button.addEventListener('click', () => {
@@ -544,18 +502,26 @@
             alert('Impossible de copier le lien.');
         }
     });
-
-    // D'abord s'abonner à Reverb, puis charger l'historique.
-    connecterAuSalon();
+    
+    // Chargement initial des données
     chargerMessages();
     chargerParticipants();
 
-    const participantsRefresh = window.setInterval(
-        chargerParticipants,
-        15000
+    // Polling HTTP : messages toutes les 2 secondes
+    const messagesRefresh = window.setInterval(
+        chargerMessages,
+        2000
     );
 
+    // Participants toutes les 10 secondes
+    const participantsRefresh = window.setInterval(
+        chargerParticipants,
+        10000
+    );
+
+    // Nettoyage à la fermeture de la page
     window.addEventListener('pagehide', () => {
+        clearInterval(messagesRefresh);
         clearInterval(participantsRefresh);
     });
 })();
