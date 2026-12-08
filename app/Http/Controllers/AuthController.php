@@ -86,14 +86,24 @@ class AuthController extends Controller
     }
 
     // Deconnexion
-    public function logout(Request $request)
-    {
-        Auth::logout();
+	public function logout(Request $request)
+	{
+		$utilisateur = Auth::user();
 
-        $request->session()->invalidate();
+		if ($utilisateur) {
+			\App\Models\Participation::where(
+				'utilisateur_id',
+				$utilisateur->id
+			)->update([
+				'present' => false
+			]);
+		}
 
-        $request->session()->regenerateToken();
+		Auth::logout();
 
-        return redirect()->route('home');
-    }
+		$request->session()->invalidate();
+		$request->session()->regenerateToken();
+
+		return redirect()->route('home');
+	}
 }

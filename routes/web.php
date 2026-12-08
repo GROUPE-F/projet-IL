@@ -125,11 +125,7 @@ Route::post('/salon/{code}/video', function (Request $request, $code) use ($veri
         'maj' => now()->timestamp,
     ], now()->addHours(6));
 
-    event(new \App\Events\VideoStateChanged(
-        $salon->code,
-        $request->etat,
-        (float) $request->position
-    ));
+    );
 
     return response()->json(['ok' => true]);
 });
@@ -166,11 +162,11 @@ Route::post('/salon/{code}/message', function (Request $request, $code) use ($ve
         'date_envoi' => now(),
     ]);
 
-    event(new \App\Events\MessageSent(
-        $message,
-        $salon->code,
-        $utilisateur->name ?? 'Anonyme'
-    ));
+    return response()->json([
+        'ok' => true,
+        'id' => $message->id
+    ]);
+})->middleware('throttle:20,1');
 
     return response()->json(['ok' => true, 'id' => $message->id]);
 })->middleware('throttle:20,1');
