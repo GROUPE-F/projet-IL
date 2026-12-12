@@ -266,6 +266,20 @@
             font-size: 13px;
             white-space: nowrap;
         }
+
+        .chat-form {
+            gap: 6px;
+        }
+
+        .chat-form input {
+            padding: 10px;
+            font-size: 14px;
+        }
+
+        .salon-page .chat-form .send-button {
+            padding: 10px 12px;
+            white-space: nowrap;
+        }
     }
 
     .salon-header > div {
