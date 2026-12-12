@@ -897,6 +897,29 @@
             Math.min(event.clientY, window.innerHeight - hauteur - 8) + 'px';
     });
 
+    // Ouvrir le menu de suppression au toucher sur mobile.
+    messagesElement.addEventListener('click', event => {
+        if (!window.matchMedia('(hover: none)').matches) return;
+
+        const bloc = event.target.closest('.message');
+
+        if (!bloc || !peutSupprimerMessages) return;
+
+        event.stopPropagation();
+
+        messageSelectionne = bloc.dataset.messageId;
+        messageContextMenu.style.display = 'block';
+
+        const largeur = messageContextMenu.offsetWidth;
+        const hauteur = messageContextMenu.offsetHeight;
+
+        messageContextMenu.style.left =
+            Math.min(event.clientX, window.innerWidth - largeur - 8) + 'px';
+
+        messageContextMenu.style.top =
+            Math.min(event.clientY, window.innerHeight - hauteur - 8) + 'px';
+    });
+
     // Ouvrir le menu contextuel d'un participant.
     participantsList.addEventListener('contextmenu', event => {
         const ligne = event.target.closest('.participant');
@@ -944,6 +967,49 @@
             Math.min(event.clientY, window.innerHeight - hauteur - 8) + 'px';
     });
 
+    // Ouvrir le menu de modération au toucher sur mobile.
+    participantsList.addEventListener('click', event => {
+        if (!window.matchMedia('(hover: none)').matches) return;
+
+        const ligne = event.target.closest('.participant');
+
+        if (!ligne || !['ADMIN', 'MODERATEUR'].includes(roleConnecte)) {
+            return;
+        }
+
+        if (Number(ligne.dataset.participantId) === Number(currentUserId)) {
+            return;
+        }
+
+        nommerModerateurButton.hidden = !(
+            roleConnecte === 'ADMIN' &&
+            ligne.dataset.participantRole === 'MEMBRE' &&
+            ligne.dataset.participantInvite !== '1'
+        );
+
+        const cibleEstMembre = ligne.dataset.participantRole === 'MEMBRE';
+
+        participantContextMenu.querySelectorAll(
+            '[data-action="muet"], [data-action="exclure"], [data-action="bannir"], [data-action="sanctions"]'
+        ).forEach(bouton => {
+            bouton.hidden = !cibleEstMembre;
+        });
+
+        event.stopPropagation();
+
+        participantSelectionne = ligne.dataset.participantId;
+        participantContextMenu.style.display = 'block';
+
+        const largeur = participantContextMenu.offsetWidth;
+        const hauteur = participantContextMenu.offsetHeight;
+
+        participantContextMenu.style.left =
+            Math.min(event.clientX, window.innerWidth - largeur - 8) + 'px';
+
+        participantContextMenu.style.top =
+            Math.min(event.clientY, window.innerHeight - hauteur - 8) + 'px';
+    });
+
     // Fermer les menus en cliquant ailleurs.
     document.addEventListener('click', event => {
         if (!messageContextMenu.contains(event.target)) {
@@ -973,6 +1039,13 @@
     // Fermer la fenêtre des sanctions.
     closeSanctionsModalButton.addEventListener('click', () => {
         sanctionsModal.style.display = 'none';
+    });
+
+    // Fermer la fenêtre en cliquant sur l'arrière-plan.
+    sanctionsModal.addEventListener('click', event => {
+        if (event.target === sanctionsModal) {
+            sanctionsModal.style.display = 'none';
+        }
     });
 
     sanctionsList.addEventListener('click', async event => {
@@ -1221,6 +1294,13 @@
                     panel.id === button.dataset.tab
                 );
             });
+
+            // Fermer les menus contextuels lors du changement d'onglet.
+            messageContextMenu.style.display = 'none';
+            messageSelectionne = null;
+
+            participantContextMenu.style.display = 'none';
+            participantSelectionne = null;
         });
     });
 
