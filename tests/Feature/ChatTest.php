@@ -154,4 +154,35 @@ class ChatTest extends TestCase
             ->assertStatus(403);
         $this->get('/salon/' . $salon->code . '/video')->assertStatus(403);
     }
+
+    public function test_invite_peut_envoyer_message()
+    {
+        Event::fake([MessageSent::class]);
+
+        [$admin, $salon] = $this->creerSalon();
+
+        // Connexion avec uniquement un pseudo
+        $this->post('/invite', [
+            'name' => 'InviteChat'
+        ]);
+
+        $this->assertAuthenticated();
+
+        // Rejoindre le salon public
+        $this->post('/salon/'.$salon->code.'/rejoindre')
+            ->assertRedirect('/salon/'.$salon->code);
+
+        // Envoyer un message
+        $this->postJson('/salon/'.$salon->code.'/message', [
+            'contenu' => 'Bonjour tout le monde'
+        ])->assertOk();
+
+        // Verifier le message et le pseudo
+        $this->getJson('/salon/'.$salon->code.'/messages')
+            ->assertOk()
+            ->assertJsonFragment([
+                'auteur' => 'InviteChat',
+                'contenu' => 'Bonjour tout le monde'
+            ]);
+    }
 }
