@@ -280,6 +280,36 @@
             padding: 10px 12px;
             white-space: nowrap;
         }
+
+        .messages {
+            height: 45vh;
+            min-height: 220px;
+            max-height: 320px;
+        }
+
+        #management .action-button {
+            width: 100%;
+            margin-bottom: 8px;
+        }
+
+        .sanctions-modal {
+            padding: 10px;
+        }
+
+        .sanctions-modal-content {
+            max-height: 85vh;
+            padding: 15px;
+        }
+
+        .sanctions-modal-content .message p {
+            line-height: 1.5;
+            overflow-wrap: anywhere;
+        }
+
+        .sanctions-modal-content .message button {
+            width: 100%;
+            margin-top: 10px;
+        }
     }
 
     .salon-header > div {
