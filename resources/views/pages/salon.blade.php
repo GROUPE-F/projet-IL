@@ -205,6 +205,50 @@
     .connection-status.connected { color: #64d99b; }
     .connection-status.error { color: #ff8585; }
 
+    .sanctions-modal {
+        display: none;
+        position: fixed;
+        inset: 0;
+        z-index: 1001;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+        background: rgba(0, 0, 0, .7);
+    }
+
+    .sanctions-modal-content {
+        width: 100%;
+        max-width: 500px;
+        max-height: 80vh;
+        overflow-y: auto;
+        padding: 20px;
+        color: white;
+        background: #252c3c;
+        border: 1px solid #40495e;
+        border-radius: 10px;
+        box-shadow: 0 5px 25px rgba(0, 0, 0, .5);
+    }
+
+    .sanctions-modal-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 15px;
+    }
+
+    .sanctions-modal-header h2 {
+        margin: 0;
+    }
+
+    .sanctions-close-button {
+        padding: 6px 10px;
+        color: white;
+        background: #40495e;
+        border: 0;
+        border-radius: 5px;
+        cursor: pointer;
+    }
+
     @media (max-width: 850px) {
         .salon-grid { grid-template-columns: 1fr; }
         .salon-page { padding: 12px; }
@@ -300,6 +344,24 @@
                         Voir les sanctions
                     </button>
                 </div>
+                <div id="sanctionsModal" class="sanctions-modal">
+                    <div class="sanctions-modal-content" role="dialog" aria-modal="true" aria-labelledby="sanctionsTitle">
+                        <div class="sanctions-modal-header">
+                            <h2 id="sanctionsTitle">Sanctions actives</h2>
+
+                            <button
+                                type="button"
+                                id="closeSanctionsModal"
+                                class="sanctions-close-button">
+                                Fermer
+                            </button>
+                        </div>
+
+                        <div id="sanctionsList">
+                            Chargement des sanctions...
+                        </div>
+                    </div>
+                </div>
             </section>
 
             <section class="panel" id="management">
@@ -323,6 +385,7 @@
     const messageUrl = @json(url('/salon/'.$salon->code.'/message'));
     const participantsUrl = @json(url('/salon/'.$salon->code.'/participants'));
     const moderationUrl = @json(url('/salon/'.$salon->code));
+    const sanctionsUrl = @json(url('/salon/'.$salon->code.'/sanctions'));
     const csrfToken = @json(csrf_token());
     const currentUserId = @json(auth()->id());
     const deleteMessageButton = document.getElementById('deleteMessageButton');
@@ -332,6 +395,9 @@
     const mettreEnSourdineButton = participantContextMenu.querySelector('[data-action="muet"]');
     const exclureParticipantButton = participantContextMenu.querySelector('[data-action="exclure"]');
     const bannirParticipantButton = participantContextMenu.querySelector('[data-action="bannir"]');
+    const voirSanctionsButton = participantContextMenu.querySelector('[data-action="sanctions"]');
+    const sanctionsModal = document.getElementById('sanctionsModal');
+    const closeSanctionsModalButton = document.getElementById('closeSanctionsModal');
 
     let participantSelectionne = null;
     let peutSupprimerMessages = false;
@@ -344,6 +410,69 @@
     const sendButton = document.getElementById('sendButton');
     const chatStatus = document.getElementById('chatStatus');
     const participantsList = document.getElementById('participantsList');
+    const sanctionsList = document.getElementById('sanctionsList');
+
+    async function chargerSanctions() {
+        sanctionsList.textContent = 'Chargement des sanctions...';
+
+        try {
+            const response = await fetch(sanctionsUrl, {
+                method: 'GET',
+                headers: {
+                    'Accept': 'application/json'
+                },
+                credentials: 'same-origin',
+                cache: 'no-store'
+            });
+
+            if (!response.ok) {
+                throw new Error(`Erreur HTTP ${response.status}`);
+            }
+
+            const sanctions = await response.json();
+
+            sanctionsList.replaceChildren();
+
+            if (!Array.isArray(sanctions)) {
+                sanctionsList.textContent = 'Format de sanctions invalide.';
+                return;
+            }
+
+            const sanctionsDuParticipant = sanctions.filter(sanction =>
+                Number(sanction.utilisateur_id) === Number(participantSelectionne)
+            );
+
+            if (sanctionsDuParticipant.length === 0) {
+                sanctionsList.textContent = 'Aucune sanction active pour ce participant.';
+                return;
+            }
+
+            sanctionsDuParticipant.forEach(sanction => {
+                const bloc = document.createElement('div');
+                bloc.className = 'message';
+
+                const pseudo = document.createElement('strong');
+                pseudo.textContent = sanction.pseudo || 'Utilisateur';
+
+                const details = document.createElement('p');
+                details.textContent =
+                    `${sanction.type} — ${sanction.motif || 'Aucun motif'} — ${sanction.date || ''}`;
+
+                const boutonLever = document.createElement('button');
+                boutonLever.type = 'button';
+                boutonLever.textContent = 'Lever la sanction';
+                boutonLever.dataset.sanctionId = sanction.id;
+                boutonLever.className = 'action-button';
+
+                bloc.append(pseudo, details, boutonLever);
+                sanctionsList.appendChild(bloc);
+            });
+
+        } catch (error) {
+            console.error('Erreur de chargement des sanctions :', error);
+            sanctionsList.textContent = 'Impossible de charger les sanctions.';
+        }
+    }
 
     // Conserve les messages par identifiant pour éviter les doublons.
     const messagesById = new Map();
@@ -645,19 +774,78 @@
             Math.min(event.clientY, window.innerHeight - hauteur - 8) + 'px';
     });
 
-    // Fermer le menu en cliquant ailleurs.
+    // Fermer les menus en cliquant ailleurs.
     document.addEventListener('click', event => {
         if (!messageContextMenu.contains(event.target)) {
             messageContextMenu.style.display = 'none';
             messageSelectionne = null;
         }
 
-        if (!participantContextMenu.contains(event.target)) {
+        if (
+            !participantContextMenu.contains(event.target) &&
+            !sanctionsModal.contains(event.target)
+        ) {
             participantContextMenu.style.display = 'none';
             participantSelectionne = null;
         }
     });
 
+    // Ouvrir la fenêtre des sanctions.
+    voirSanctionsButton.addEventListener('click', () => {
+        if (!participantSelectionne) return;
+
+        participantContextMenu.style.display = 'none';
+        sanctionsModal.style.display = 'flex';
+
+        chargerSanctions();
+    });
+
+    // Fermer la fenêtre des sanctions.
+    closeSanctionsModalButton.addEventListener('click', () => {
+        sanctionsModal.style.display = 'none';
+    });
+
+    sanctionsList.addEventListener('click', async event => {
+        const bouton = event.target.closest('button[data-sanction-id]');
+
+        if (!bouton) return;
+
+        const sanctionId = bouton.dataset.sanctionId;
+
+        if (!confirm('Voulez-vous vraiment lever cette sanction ?')) {
+            return;
+        }
+
+        bouton.disabled = true;
+
+        try {
+            const response = await fetch(
+                `${moderationUrl}/sanction/${encodeURIComponent(sanctionId)}/lever`,
+                {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRF-TOKEN': csrfToken,
+                        'Accept': 'application/json'
+                    },
+                    credentials: 'same-origin'
+                }
+            );
+
+            if (!response.ok) {
+                throw new Error(`Erreur HTTP ${response.status}`);
+            }
+
+            await chargerSanctions();
+            await chargerParticipants();
+
+            alert('La sanction a été levée.');
+
+        } catch (error) {
+            console.error('Erreur lors de la levée de la sanction :', error);
+            alert('Impossible de lever cette sanction.');
+            bouton.disabled = false;
+        }
+    });
     
     // Supprimer le message sélectionné.
     deleteMessageButton.addEventListener('click', async () => {
