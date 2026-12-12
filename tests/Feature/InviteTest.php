@@ -13,6 +13,8 @@ class InviteTest extends TestCase
 
     public function test_acces_salon_public()
     {
+        $this->withoutVite();
+
         // Connecter un invite
         $this->post('/invite', [
             'name' => 'InviteTest'
