@@ -174,6 +174,7 @@
         gap: 12px;
         padding: 12px 0;
         border-bottom: 1px solid #303748;
+        cursor: context-menu;
     }
 
     .avatar {
@@ -282,6 +283,23 @@
                 <div id="participantsList">
                     Chargement des participants...
                 </div>
+                <div id="participantContextMenu" class="message-context-menu">
+                    <button type="button" data-action="moderateur" id="nommerModerateurButton">
+                        Nommer modérateur
+                    </button>
+                    <button type="button" data-action="muet">
+                        Mettre en sourdine
+                    </button>
+                    <button type="button" data-action="exclure">
+                        Exclure du salon
+                    </button>
+                    <button type="button" data-action="bannir">
+                        Bannir du salon
+                    </button>
+                    <button type="button" data-action="sanctions">
+                        Voir les sanctions
+                    </button>
+                </div>
             </section>
 
             <section class="panel" id="management">
@@ -304,12 +322,17 @@
     const messagesUrl = @json(url('/salon/'.$salon->code.'/messages'));
     const messageUrl = @json(url('/salon/'.$salon->code.'/message'));
     const participantsUrl = @json(url('/salon/'.$salon->code.'/participants'));
+    const moderationUrl = @json(url('/salon/'.$salon->code));
     const csrfToken = @json(csrf_token());
     const currentUserId = @json(auth()->id());
     const deleteMessageButton = document.getElementById('deleteMessageButton');
     const messageContextMenu = document.getElementById('messageContextMenu');
+    const participantContextMenu = document.getElementById('participantContextMenu');
+    const nommerModerateurButton = document.getElementById('nommerModerateurButton');
 
+    let participantSelectionne = null;
     let peutSupprimerMessages = false;
+    let roleConnecte = null;
     let messageSelectionne = null;
 
     const messagesElement = document.getElementById('messages');
@@ -478,6 +501,8 @@
                 personne => Number(personne.id) === Number(currentUserId)
             );
 
+            roleConnecte = participantConnecte?.role || null;
+
             peutSupprimerMessages = Boolean(
                 participantConnecte &&
                 ['ADMIN', 'MODERATEUR'].includes(participantConnecte.role)
@@ -500,6 +525,12 @@
             participants.forEach(personne => {
                 const ligne = document.createElement('div');
                 ligne.className = 'participant';
+
+                ligne.dataset.participantId = personne.id;
+                ligne.dataset.participantRole = personne.role || '';
+                ligne.dataset.participantMuet = personne.muet ? '1' : '0';
+                ligne.dataset.participantPseudo = personne.pseudo || 'Utilisateur';
+                ligne.dataset.participantInvite = personne.est_invite ? '1' : '0';
 
                 const avatar = document.createElement('div');
                 avatar.className = 'avatar';
@@ -564,13 +595,67 @@
             Math.min(event.clientY, window.innerHeight - hauteur - 8) + 'px';
     });
 
+    // Ouvrir le menu contextuel d'un participant.
+    participantsList.addEventListener('contextmenu', event => {
+        const ligne = event.target.closest('.participant');
+
+        participantContextMenu.style.display = 'none';
+        participantSelectionne = null;
+
+        if (!ligne || !['ADMIN', 'MODERATEUR'].includes(roleConnecte)) {
+            return;
+        }
+
+        // Empêcher la modération de son propre compte.
+        if (Number(ligne.dataset.participantId) === Number(currentUserId)) {
+            return;
+        }
+
+        // Seul l'administrateur peut promouvoir un membre non invité.
+        nommerModerateurButton.hidden = !(
+            roleConnecte === 'ADMIN' &&
+            ligne.dataset.participantRole === 'MEMBRE' &&
+            ligne.dataset.participantInvite !== '1'
+        );
+
+        const cibleEstMembre = ligne.dataset.participantRole === 'MEMBRE';
+
+        participantContextMenu.querySelectorAll(
+            '[data-action="muet"], [data-action="exclure"], [data-action="bannir"], [data-action="sanctions"]'
+        ).forEach(bouton => {
+            bouton.hidden = !cibleEstMembre;
+        });
+
+        event.preventDefault();
+
+        participantSelectionne = ligne.dataset.participantId;
+
+        participantContextMenu.style.display = 'block';
+
+        const largeur = participantContextMenu.offsetWidth;
+        const hauteur = participantContextMenu.offsetHeight;
+
+        participantContextMenu.style.left =
+            Math.min(event.clientX, window.innerWidth - largeur - 8) + 'px';
+
+        participantContextMenu.style.top =
+            Math.min(event.clientY, window.innerHeight - hauteur - 8) + 'px';
+    });
+
     // Fermer le menu en cliquant ailleurs.
     document.addEventListener('click', event => {
         if (!messageContextMenu.contains(event.target)) {
             messageContextMenu.style.display = 'none';
+            messageSelectionne = null;
+        }
+
+        if (!participantContextMenu.contains(event.target)) {
+            participantContextMenu.style.display = 'none';
+            participantSelectionne = null;
         }
     });
 
+    
     // Supprimer le message sélectionné.
     deleteMessageButton.addEventListener('click', async () => {
         if (!messageSelectionne || !peutSupprimerMessages) return;
@@ -608,6 +693,45 @@
             alert('Impossible de supprimer ce message.');
         }
     });
+
+    // Nommer le participant sélectionné modérateur.
+    nommerModerateurButton.addEventListener('click', async () => {
+        if (!participantSelectionne || roleConnecte !== 'ADMIN') return;
+
+        if (!confirm('Voulez-vous vraiment nommer ce membre modérateur ?')) {
+            participantContextMenu.style.display = 'none';
+            participantSelectionne = null;
+            return;
+        }
+
+        try {
+            const response = await fetch(
+                `${moderationUrl}/moderateur/${encodeURIComponent(participantSelectionne)}`,
+                {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRF-TOKEN': csrfToken,
+                        'Accept': 'application/json'
+                    },
+                    credentials: 'same-origin'
+                }
+            );
+
+            if (!response.ok) {
+                throw new Error(`Erreur HTTP ${response.status}`);
+            }
+
+            participantContextMenu.style.display = 'none';
+            participantSelectionne = null;
+
+            await chargerParticipants();
+            alert('Le membre est maintenant modérateur.');
+        } catch (error) {
+            console.error('Erreur lors de la promotion :', error);
+            alert('Impossible de nommer ce membre modérateur.');
+        }
+    });
+
 
     // Gestion des onglets.
     document.querySelectorAll('.tab').forEach(button => {
