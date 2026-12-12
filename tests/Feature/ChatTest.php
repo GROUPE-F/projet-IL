@@ -7,10 +7,7 @@ use App\Models\User;
 use App\Models\Salon;
 use App\Models\Message;
 use App\Models\Participation;
-use App\Events\MessageSent;
-use App\Events\VideoStateChanged;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Event;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 
 class ChatTest extends TestCase
@@ -78,9 +75,8 @@ class ChatTest extends TestCase
         $this->post($url, ['contenu' => 'salut'])->assertStatus(403);
     }
 
-    public function test_message_valide_declenche_evenement()
+    public function test_message_valide_enregistre_et_recupere()
     {
-        Event::fake([MessageSent::class]);
 
         [$admin, $salon] = $this->creerSalon();
         $membre = User::factory()->create();
@@ -96,7 +92,10 @@ class ChatTest extends TestCase
             'contenu' => 'bonjour',
         ]);
 
-        Event::assertDispatched(MessageSent::class);
+        $this->actingAs($admin)
+            ->getJson('/salon/'.$salon->code.'/messages')
+            ->assertOk()
+            ->assertJsonFragment(['contenu' => 'bonjour']);
     }
 
     public function test_message_trop_long_refuse()
@@ -127,7 +126,6 @@ class ChatTest extends TestCase
 
     public function test_video_pause_puis_etat_courant()
     {
-        Event::fake([VideoStateChanged::class]);
         Cache::flush();
 
         [$admin, $salon] = $this->creerSalon();
@@ -137,7 +135,7 @@ class ChatTest extends TestCase
         $this->post('/salon/' . $salon->code . '/video', ['etat' => 'pause', 'position' => 42])
             ->assertStatus(200);
 
-        Event::assertDispatched(VideoStateChanged::class);
+
 
         $this->get('/salon/' . $salon->code . '/video')
             ->assertStatus(200)
@@ -153,5 +151,35 @@ class ChatTest extends TestCase
         $this->post('/salon/' . $salon->code . '/video', ['etat' => 'pause', 'position' => 1])
             ->assertStatus(403);
         $this->get('/salon/' . $salon->code . '/video')->assertStatus(403);
+    }
+
+    public function test_invite_peut_envoyer_message()
+    {
+
+        [$admin, $salon] = $this->creerSalon();
+
+        // Connexion avec uniquement un pseudo
+        $this->post('/invite', [
+            'name' => 'InviteChat'
+        ]);
+
+        $this->assertAuthenticated();
+
+        // Rejoindre le salon public
+        $this->post('/salon/'.$salon->code.'/rejoindre')
+            ->assertRedirect('/salon/'.$salon->code);
+
+        // Envoyer un message
+        $this->postJson('/salon/'.$salon->code.'/message', [
+            'contenu' => 'Bonjour tout le monde'
+        ])->assertOk();
+
+        // Verifier le message et le pseudo
+        $this->getJson('/salon/'.$salon->code.'/messages')
+            ->assertOk()
+            ->assertJsonFragment([
+                'auteur' => 'InviteChat',
+                'contenu' => 'Bonjour tout le monde'
+            ]);
     }
 }

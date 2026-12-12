@@ -52,7 +52,16 @@ class SalonController extends Controller
             }
         }
 
-        return view('pages.salon', compact('salon', 'participant'));
+        if ($request->prefers(['application/json', 'text/html']) === 'text/html') {
+
+            if (!$participant) {
+                return response('Vous devez rejoindre le salon.', 403);
+            }
+
+            return view('pages.salon', compact('salon', 'participant'));
+        }
+
+        return $salon;
     }
 
     // Rejoindre un salon
