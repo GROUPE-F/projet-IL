@@ -22,4 +22,9 @@ class Message extends Model
         'supprime' => 'boolean',
         'date_envoi' => 'datetime',
     ];
+
+    public function utilisateur()
+    {
+        return $this->belongsTo(User::class, 'utilisateur_id');
+    }
 }

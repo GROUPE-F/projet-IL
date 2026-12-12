@@ -172,11 +172,21 @@ Route::get('/salon/{code}/messages', function (Request $request, $code) use ($ve
 
     $messages = \App\Models\Message::where('salon_id', $salon->id)
         ->where('supprime', false)
+        ->with('utilisateur:id,name')
         ->orderBy('id', 'desc')
         ->limit(50)
         ->get(['id', 'utilisateur_id', 'contenu', 'date_envoi'])
         ->reverse()
-        ->values();
+        ->values()
+        ->map(function ($message) {
+            return [
+                'id' => $message->id,
+                'utilisateur_id' => $message->utilisateur_id,
+                'auteur' => $message->utilisateur?->name ?? 'Utilisateur',
+                'contenu' => $message->contenu,
+                'date_envoi' => $message->date_envoi,
+            ];
+        });
 
     return response()->json($messages);
 });
