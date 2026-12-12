@@ -310,6 +310,32 @@
             width: 100%;
             margin-top: 10px;
         }
+
+        .participant {
+            align-items: flex-start;
+            gap: 10px;
+            padding: 14px 0;
+        }
+
+        .participant > div:last-child {
+            min-width: 0;
+            overflow-wrap: anywhere;
+        }
+
+        .participant-status {
+            line-height: 1.4;
+        }
+
+        .message-context-menu {
+            min-width: 210px;
+            max-width: calc(100vw - 20px);
+        }
+
+        .message-context-menu button {
+            min-height: 44px;
+            padding: 12px;
+            font-size: 14px;
+        }
     }
 
     .salon-header > div {
