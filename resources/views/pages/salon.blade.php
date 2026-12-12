@@ -330,6 +330,8 @@
     const participantContextMenu = document.getElementById('participantContextMenu');
     const nommerModerateurButton = document.getElementById('nommerModerateurButton');
     const mettreEnSourdineButton = participantContextMenu.querySelector('[data-action="muet"]');
+    const exclureParticipantButton = participantContextMenu.querySelector('[data-action="exclure"]');
+    const bannirParticipantButton = participantContextMenu.querySelector('[data-action="bannir"]');
 
     let participantSelectionne = null;
     let peutSupprimerMessages = false;
@@ -769,6 +771,82 @@
         } catch (error) {
             console.error('Erreur lors de la mise en sourdine :', error);
             alert('Impossible de mettre ce membre en sourdine.');
+        }
+    });
+
+    // Exclure le participant sélectionné du salon.
+    exclureParticipantButton.addEventListener('click', async () => {
+        if (!participantSelectionne) return;
+
+        if (!confirm('Voulez-vous vraiment exclure ce membre du salon ?')) {
+            participantContextMenu.style.display = 'none';
+            participantSelectionne = null;
+            return;
+        }
+
+        try {
+            const response = await fetch(
+                `${moderationUrl}/exclure/${encodeURIComponent(participantSelectionne)}`,
+                {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRF-TOKEN': csrfToken,
+                        'Accept': 'application/json'
+                    },
+                    credentials: 'same-origin'
+                }
+            );
+
+            if (!response.ok) {
+                throw new Error(`Erreur HTTP ${response.status}`);
+            }
+
+            participantContextMenu.style.display = 'none';
+            participantSelectionne = null;
+
+            await chargerParticipants();
+            alert('Le membre a été exclu du salon.');
+        } catch (error) {
+            console.error('Erreur lors de l’exclusion :', error);
+            alert('Impossible d’exclure ce membre du salon.');
+        }
+    });
+
+    // Bannir le participant sélectionné du salon.
+    bannirParticipantButton.addEventListener('click', async () => {
+        if (!participantSelectionne) return;
+
+        if (!confirm('Voulez-vous vraiment bannir ce membre du salon ?')) {
+            participantContextMenu.style.display = 'none';
+            participantSelectionne = null;
+            return;
+        }
+
+        try {
+            const response = await fetch(
+                `${moderationUrl}/bannir/${encodeURIComponent(participantSelectionne)}`,
+                {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRF-TOKEN': csrfToken,
+                        'Accept': 'application/json'
+                    },
+                    credentials: 'same-origin'
+                }
+            );
+
+            if (!response.ok) {
+                throw new Error(`Erreur HTTP ${response.status}`);
+            }
+
+            participantContextMenu.style.display = 'none';
+            participantSelectionne = null;
+
+            await chargerParticipants();
+            alert('Le membre a été banni du salon.');
+        } catch (error) {
+            console.error('Erreur lors du bannissement :', error);
+            alert('Impossible de bannir ce membre du salon.');
         }
     });
 
