@@ -221,13 +221,7 @@
         <section class="salon-card">
             <h2>Salle de visionnage</h2>
 
-            <iframe
-                class="video-frame"
-                src="https://www.youtube-nocookie.com/embed/jfKfPfyJRdk"
-                title="Lecteur vidéo VirtualShow"
-                allow="autoplay; encrypted-media; picture-in-picture"
-                allowfullscreen>
-            </iframe>
+            @include('partials.video-salon')
         </section>
 
         <aside class="salon-card">
