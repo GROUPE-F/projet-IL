@@ -252,13 +252,51 @@
     @media (max-width: 850px) {
         .salon-grid { grid-template-columns: 1fr; }
         .salon-page { padding: 12px; }
+        .salon-header {
+            align-items: flex-start;
+            flex-direction: column;
+        }
+        .tabs {
+            gap: 3px;
+        }
+
+        .tab {
+            min-width: 0;
+            padding: 10px 3px;
+            font-size: 13px;
+            white-space: nowrap;
+        }
+    }
+
+    .salon-header > div {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 18px;
+    }
+
+    .salon-header > div span {
+        display: inline-block;
+        padding: 7px 10px;
+        color: #c5c9d8;
+        font-size: 14px;
+        background: #252c3c;
+        border: 1px solid #40495e;
+        border-radius: 7px;
     }
 </style>
 
 <div class="salon-page">
     <header class="salon-header">
         <h1>VirtualShow</h1>
-        <span>Salon : {{ $salon->nom }}</span>
+        <div>
+            <span>Salon : {{ $salon->nom }}</span>
+            <span>Code : {{ $salon->code }}</span>
+            <span>
+                Visibilité :
+                {{ $salon->visibilite === 'PRIVE' ? 'Privé' : 'Public' }}
+            </span>
+        </div>
     </header>
 
     <main class="salon-grid">
@@ -367,9 +405,58 @@
             <section class="panel" id="management">
                 <h2>Gestion du salon</h2>
 
-                <button type="button" class="action-button" id="copyButton">
-                    Copier le lien du salon
+                <form
+                    method="POST"
+                    action="{{ url('/salon/'.$salon->code.'/quitter') }}"
+                    id="quitterSalonForm"
+                    onsubmit="return confirm('Voulez-vous vraiment quitter ce salon ?');"
+                >
+                    @csrf
+                    <button type="submit" class="action-button" id="quitterSalonButton" hidden>
+                        Quitter le salon
+                    </button>
+                </form>
+
+                <form
+                    method="POST"
+                    action="{{ url('/salon/'.$salon->code.'/fermer') }}"
+                    id="fermerSalonForm"
+                    onsubmit="return confirm('Voulez-vous vraiment fermer ce salon ?');"
+                >
+                    @csrf
+                    <button type="submit" class="action-button" id="fermerSalonButton" hidden>
+                        Fermer le salon
+                    </button>
+                </form>
+
+                <form
+                    method="POST"
+                    action="{{ url('/salon/'.$salon->code.'/sauvegarder') }}"
+                    id="sauvegarderSalonForm"
+                    onsubmit="return confirm('Voulez-vous vraiment sauvegarder ce salon ?');"
+                >
+                    @csrf
+                    <button type="submit" class="action-button" id="sauvegarderSalonButton" hidden>
+                        Sauvegarder le salon
+                    </button>
+                </form>
+
+                <button type="button" class="action-button" id="invitationButton" hidden>
+                    Générer une invitation
                 </button>
+
+                <div id="invitationResult" style="display: none; margin-top: 12px;">
+                    <p id="invitationExpiration"></p>
+                    <input
+                        type="text"
+                        id="invitationLink"
+                        readonly
+                        style="width: 100%; padding: 10px; margin-bottom: 8px;"
+                    >
+                    <button type="button" class="action-button" id="copyInvitationButton">
+                        Copier l'invitation
+                    </button>
+                </div>
             </section>
         </aside>
     </main>
@@ -386,6 +473,7 @@
     const participantsUrl = @json(url('/salon/'.$salon->code.'/participants'));
     const moderationUrl = @json(url('/salon/'.$salon->code));
     const sanctionsUrl = @json(url('/salon/'.$salon->code.'/sanctions'));
+    const invitationUrl = @json(url('/salon/'.$salon->code.'/invitation'));
     const csrfToken = @json(csrf_token());
     const currentUserId = @json(auth()->id());
     const deleteMessageButton = document.getElementById('deleteMessageButton');
@@ -634,6 +722,18 @@
             );
 
             roleConnecte = participantConnecte?.role || null;
+
+            document.getElementById('quitterSalonButton').hidden =
+                roleConnecte === 'ADMIN' || !roleConnecte;
+
+            document.getElementById('fermerSalonButton').hidden =
+                roleConnecte !== 'ADMIN';
+
+            document.getElementById('sauvegarderSalonButton').hidden =
+                roleConnecte !== 'ADMIN';
+
+            document.getElementById('invitationButton').hidden =
+                !['ADMIN', 'MODERATEUR'].includes(roleConnecte);
 
             peutSupprimerMessages = Boolean(
                 participantConnecte &&
@@ -1054,13 +1154,54 @@
         });
     });
 
-    // Copier le lien du salon.
-    document.getElementById('copyButton').addEventListener('click', async () => {
+    // Générer une invitation.
+    document.getElementById('invitationButton').addEventListener('click', async () => {
+        const bouton = document.getElementById('invitationButton');
+        bouton.disabled = true;
+
         try {
-            await navigator.clipboard.writeText(window.location.href);
-            alert('Lien du salon copié !');
+            const response = await fetch(invitationUrl, {
+                method: 'POST',
+                headers: {
+                    'X-CSRF-TOKEN': csrfToken,
+                    'Accept': 'application/json'
+                },
+                credentials: 'same-origin'
+            });
+
+            if (!response.ok) {
+                throw new Error(`Erreur HTTP ${response.status}`);
+            }
+
+            const data = await response.json();
+
+            if (!data.lien) {
+                throw new Error('Lien absent de la réponse.');
+            }
+
+            document.getElementById('invitationLink').value = data.lien;
+            document.getElementById('invitationExpiration').textContent =
+                `Expiration : ${data.date_expiration || 'dans 24 heures'}`;
+
+            document.getElementById('invitationResult').style.display = 'block';
+
         } catch (error) {
-            console.error('Erreur copie du lien :', error);
+            console.error('Erreur de génération de l’invitation :', error);
+            alert('Impossible de générer une invitation.');
+        } finally {
+            bouton.disabled = false;
+        }
+    });
+
+    // Copier l'invitation générée.
+    document.getElementById('copyInvitationButton').addEventListener('click', async () => {
+        const lien = document.getElementById('invitationLink').value;
+
+        try {
+            await navigator.clipboard.writeText(lien);
+            alert('Lien d’invitation copié !');
+        } catch (error) {
+            console.error('Erreur de copie :', error);
             alert('Impossible de copier le lien.');
         }
     });
