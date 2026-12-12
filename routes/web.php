@@ -125,8 +125,6 @@ Route::post('/salon/{code}/video', function (Request $request, $code) use ($veri
         'maj' => now()->timestamp,
     ], now()->addHours(6));
 
-    );
-
     return response()->json(['ok' => true]);
 });
 
