@@ -190,3 +190,24 @@ Route::get('/salon/{code}/messages', function (Request $request, $code) use ($ve
 
     return response()->json($messages);
 });
+
+Route::post('/salon/{code}/message/{id}/supprimer', function (Request $request, $code, $id) use ($verifierAcces) {
+
+    [$utilisateur, $salon, $participant] = $verifierAcces($request, $code);
+
+    // Seul l'administrateur peut supprimer un message
+    if (!in_array($participant->role, ['ADMIN', 'MODERATEUR'], true)) {
+        abort(403, 'Action réservée à la modération.');
+    }
+
+    // Vérifier que le message appartient bien à ce salon
+    $message = \App\Models\Message::where('salon_id', $salon->id)
+        ->where('id', $id)
+        ->firstOrFail();
+
+    // Suppression logique
+    $message->supprime = true;
+    $message->save();
+
+    return response()->json(['ok' => true]);
+});

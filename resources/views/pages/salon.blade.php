@@ -107,6 +107,37 @@
 
     .message p { margin: 0; }
 
+    .message {
+        cursor: context-menu;
+    }
+
+    .message-context-menu {
+        display: none;
+        position: fixed;
+        z-index: 10000;
+        min-width: 190px;
+        padding: 6px;
+        background: #252c3c;
+        border: 1px solid #40495e;
+        border-radius: 8px;
+        box-shadow: 0 5px 20px rgba(0, 0, 0, .4);
+    }
+
+    .message-context-menu button {
+        width: 100%;
+        padding: 10px;
+        text-align: left;
+        color: #ff8585;
+        background: transparent;
+        border: 0;
+        border-radius: 5px;
+        cursor: pointer;
+    }
+
+    .message-context-menu button:hover {
+        background: #3a3040;
+    }
+
     .chat-form {
         display: flex;
         gap: 8px;
@@ -225,6 +256,12 @@
                     aria-label="Messages du salon">
                 </div>
 
+                <div id="messageContextMenu" class="message-context-menu">
+                    <button type="button" id="deleteMessageButton">
+                        🗑️ Supprimer le message
+                    </button>
+                </div>
+
                 <form class="chat-form" id="chatForm">
                     <input
                         type="text"
@@ -268,6 +305,12 @@
     const messageUrl = @json(url('/salon/'.$salon->code.'/message'));
     const participantsUrl = @json(url('/salon/'.$salon->code.'/participants'));
     const csrfToken = @json(csrf_token());
+    const currentUserId = @json(auth()->id());
+    const deleteMessageButton = document.getElementById('deleteMessageButton');
+    const messageContextMenu = document.getElementById('messageContextMenu');
+
+    let peutSupprimerMessages = false;
+    let messageSelectionne = null;
 
     const messagesElement = document.getElementById('messages');
     const chatForm = document.getElementById('chatForm');
@@ -301,6 +344,8 @@
         messages.forEach(message => {
             const bloc = document.createElement('div');
             bloc.className = 'message';
+
+            bloc.dataset.messageId = message.id;
 
             const auteur = document.createElement('strong');
             auteur.textContent =
@@ -358,8 +403,16 @@
                 ? data
                 : (data.messages ?? data.data ?? []);
 
-            // Fusionner avec les événements déjà reçus pendant le chargement.
-            historique.forEach(ajouterMessage);
+            // Synchroniser les messages avec l'historique du serveur.
+            messagesById.clear();
+
+            historique.forEach(message => {
+                if (message && message.id !== undefined && message.id !== null) {
+                    messagesById.set(String(message.id), message);
+                }
+            });
+
+        afficherMessages();
         } catch (error) {
             console.error('Erreur de chargement des messages :', error);
             chatStatus.textContent =
@@ -421,6 +474,14 @@
             const participants = Array.isArray(data)
                 ? data
                 : (data.participants ?? data.data ?? []);
+            const participantConnecte = participants.find(
+                personne => Number(personne.id) === Number(currentUserId)
+            );
+
+            peutSupprimerMessages = Boolean(
+                participantConnecte &&
+                ['ADMIN', 'MODERATEUR'].includes(participantConnecte.role)
+            );
 
             participantsList.replaceChildren();
 
@@ -475,6 +536,78 @@
                 'Impossible de charger les participants.';
         }
     }
+
+    // Ouvrir le menu contextuel avec le clic droit.
+    messagesElement.addEventListener('contextmenu', event => {
+        const bloc = event.target.closest('.message');
+
+        messageContextMenu.style.display = 'none';
+        messageSelectionne = null;
+
+        if (!bloc || !peutSupprimerMessages) {
+            return;
+        }
+
+        event.preventDefault();
+
+        messageSelectionne = bloc.dataset.messageId;
+
+        messageContextMenu.style.display = 'block';
+
+        const largeur = messageContextMenu.offsetWidth;
+        const hauteur = messageContextMenu.offsetHeight;
+
+        messageContextMenu.style.left =
+            Math.min(event.clientX, window.innerWidth - largeur - 8) + 'px';
+
+        messageContextMenu.style.top =
+            Math.min(event.clientY, window.innerHeight - hauteur - 8) + 'px';
+    });
+
+    // Fermer le menu en cliquant ailleurs.
+    document.addEventListener('click', event => {
+        if (!messageContextMenu.contains(event.target)) {
+            messageContextMenu.style.display = 'none';
+        }
+    });
+
+    // Supprimer le message sélectionné.
+    deleteMessageButton.addEventListener('click', async () => {
+        if (!messageSelectionne || !peutSupprimerMessages) return;
+
+        if (!confirm('Voulez-vous vraiment supprimer ce message ?')) {
+            messageContextMenu.style.display = 'none';
+            return;
+        }
+
+        try {
+            const response = await fetch(
+                `${messageUrl}/${encodeURIComponent(messageSelectionne)}/supprimer`,
+                {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRF-TOKEN': csrfToken,
+                        'Accept': 'application/json'
+                    },
+                    credentials: 'same-origin'
+                }
+            );
+
+            if (!response.ok) {
+                throw new Error(`Erreur HTTP ${response.status}`);
+            }
+
+            messagesById.delete(String(messageSelectionne));
+            afficherMessages();
+
+            messageContextMenu.style.display = 'none';
+            messageSelectionne = null;
+
+        } catch (error) {
+            console.error('Erreur lors de la suppression :', error);
+            alert('Impossible de supprimer ce message.');
+        }
+    });
 
     // Gestion des onglets.
     document.querySelectorAll('.tab').forEach(button => {
