@@ -166,9 +166,6 @@ Route::post('/salon/{code}/message', function (Request $request, $code) use ($ve
     ]);
 })->middleware('throttle:20,1');
 
-    return response()->json(['ok' => true, 'id' => $message->id]);
-})->middleware('throttle:20,1');
-
 Route::get('/salon/{code}/messages', function (Request $request, $code) use ($verifierAcces) {
 
     [$utilisateur, $salon] = $verifierAcces($request, $code);
