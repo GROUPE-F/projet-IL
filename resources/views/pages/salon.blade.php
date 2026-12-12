@@ -329,6 +329,7 @@
     const messageContextMenu = document.getElementById('messageContextMenu');
     const participantContextMenu = document.getElementById('participantContextMenu');
     const nommerModerateurButton = document.getElementById('nommerModerateurButton');
+    const mettreEnSourdineButton = participantContextMenu.querySelector('[data-action="muet"]');
 
     let participantSelectionne = null;
     let peutSupprimerMessages = false;
@@ -732,6 +733,44 @@
         }
     });
 
+
+    // Mettre le participant sélectionné en sourdine.
+    mettreEnSourdineButton.addEventListener('click', async () => {
+        if (!participantSelectionne) return;
+
+        if (!confirm('Voulez-vous vraiment mettre ce membre en sourdine ?')) {
+            participantContextMenu.style.display = 'none';
+            participantSelectionne = null;
+            return;
+        }
+
+        try {
+            const response = await fetch(
+                `${moderationUrl}/muet/${encodeURIComponent(participantSelectionne)}`,
+                {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRF-TOKEN': csrfToken,
+                        'Accept': 'application/json'
+                    },
+                    credentials: 'same-origin'
+                }
+            );
+
+            if (!response.ok) {
+                throw new Error(`Erreur HTTP ${response.status}`);
+            }
+
+            participantContextMenu.style.display = 'none';
+            participantSelectionne = null;
+
+            await chargerParticipants();
+            alert('Le membre a été mis en sourdine.');
+        } catch (error) {
+            console.error('Erreur lors de la mise en sourdine :', error);
+            alert('Impossible de mettre ce membre en sourdine.');
+        }
+    });
 
     // Gestion des onglets.
     document.querySelectorAll('.tab').forEach(button => {
