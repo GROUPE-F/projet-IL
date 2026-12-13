@@ -1,8 +1,10 @@
+import { demarrerSync } from './video-sync';
 const element = document.getElementById('lecteur-youtube');
 
 if (element) {
     const urlSourceVideo = element.dataset.url;
     const jetonVideo = element.dataset.csrf;
+    demarrerSync(element.dataset.urlVideo, jetonVideo);
     
     let videoActuelle = null;
     let videoDemandee = null;
