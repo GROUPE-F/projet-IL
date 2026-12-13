@@ -70,6 +70,44 @@ class ModerationController extends Controller
         return $membre->unsetRelation('utilisateur');
     }
 
+    // Rétrograder un modérateur en membre
+    public function retrograderMembre(Request $request, $code, $id)
+    {
+        $utilisateur = $request->user();
+
+        if (!$utilisateur) {
+            return response('Vous devez vous connecter.', 401);
+        }
+
+        $salon = Salon::where('code', $code)->firstOrFail();
+
+        if (!$salon->actif) {
+            return response('Ce salon est fermé.', 403);
+        }
+
+        $admin = Participation::where('salon_id', $salon->id)
+            ->where('utilisateur_id', $utilisateur->id)
+            ->first();
+
+        if (!$admin || $admin->role !== 'ADMIN' || !$admin->peutModerer()) {
+            return response('Action non autorisée.', 403);
+        }
+
+        $this->verifierAccesPrive($request, $salon, $admin);
+
+        $moderateur = Participation::where('salon_id', $salon->id)
+            ->where('utilisateur_id', $id)
+            ->firstOrFail();
+
+        if ($moderateur->role !== 'MODERATEUR') {
+            return response('Action impossible.', 403);
+        }
+
+        $moderateur->changerRole('MEMBRE');
+
+        return $moderateur->unsetRelation('utilisateur');
+    }
+
     // Bannir un participant
     public function bannir(Request $request, $code, $id)
     {

@@ -439,6 +439,9 @@
                     <button type="button" data-action="moderateur" id="nommerModerateurButton">
                         Nommer modérateur
                     </button>
+                    <button type="button" data-action="membre" id="retrograderMembreButton">
+                        Rétrograder en membre
+                    </button>
                     <button type="button" data-action="muet">
                         Mettre en sourdine
                     </button>
@@ -550,6 +553,7 @@
     const messageContextMenu = document.getElementById('messageContextMenu');
     const participantContextMenu = document.getElementById('participantContextMenu');
     const nommerModerateurButton = document.getElementById('nommerModerateurButton');
+    const retrograderMembreButton = document.getElementById('retrograderMembreButton');
     const mettreEnSourdineButton = participantContextMenu.querySelector('[data-action="muet"]');
     const exclureParticipantButton = participantContextMenu.querySelector('[data-action="exclure"]');
     const bannirParticipantButton = participantContextMenu.querySelector('[data-action="bannir"]');
@@ -943,6 +947,11 @@
             ligne.dataset.participantInvite !== '1'
         );
 
+        retrograderMembreButton.hidden = !(
+            roleConnecte === 'ADMIN' &&
+            ligne.dataset.participantRole === 'MODERATEUR'
+        );
+
         const cibleEstMembre = ligne.dataset.participantRole === 'MEMBRE';
 
         participantContextMenu.querySelectorAll(
@@ -985,6 +994,11 @@
             roleConnecte === 'ADMIN' &&
             ligne.dataset.participantRole === 'MEMBRE' &&
             ligne.dataset.participantInvite !== '1'
+        );
+
+        retrograderMembreButton.hidden = !(
+            roleConnecte === 'ADMIN' &&
+            ligne.dataset.participantRole === 'MODERATEUR'
         );
 
         const cibleEstMembre = ligne.dataset.participantRole === 'MEMBRE';
@@ -1166,6 +1180,44 @@
         }
     });
 
+    // Rétrograder le participant sélectionné en membre.
+    retrograderMembreButton.addEventListener('click', async () => {
+        if (!participantSelectionne || roleConnecte !== 'ADMIN') return;
+
+        if (!confirm('Voulez-vous vraiment rétrograder ce modérateur en membre ?')) {
+            participantContextMenu.style.display = 'none';
+            participantSelectionne = null;
+            return;
+        }
+
+        try {
+            const response = await fetch(
+                `${moderationUrl}/membre/${encodeURIComponent(participantSelectionne)}`,
+                {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRF-TOKEN': csrfToken,
+                        'Accept': 'application/json'
+                    },
+                    credentials: 'same-origin'
+                }
+            );
+
+            if (!response.ok) {
+                throw new Error(`Erreur HTTP ${response.status}`);
+            }
+
+            participantContextMenu.style.display = 'none';
+            participantSelectionne = null;
+
+            await chargerParticipants();
+            alert('Le modérateur est redevenu membre.');
+
+        } catch (error) {
+            console.error('Erreur lors de la rétrogradation :', error);
+            alert('Impossible de rétrograder ce modérateur.');
+        }
+    });
 
     // Mettre le participant sélectionné en sourdine.
     mettreEnSourdineButton.addEventListener('click', async () => {
