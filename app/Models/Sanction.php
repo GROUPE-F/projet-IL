@@ -16,6 +16,7 @@ class Sanction extends Model
         'motif',
         'date',
         'date_fin',
+        'date_expiration',
         'salon_id',
         'utilisateur_id',
         'auteur_id',
@@ -24,6 +25,7 @@ class Sanction extends Model
     protected $casts = [
         'date' => 'datetime',
         'date_fin' => 'datetime',
+        'date_expiration' => 'datetime',
     ];
 
     public function salon()
@@ -115,5 +117,23 @@ class Sanction extends Model
             $this->date_fin = now();
             $this->save();
         });
+    }
+
+    public static function levererExclusionsExpirees($salonId = null)
+    {
+        $query = self::where('type', 'EXCLUSION')
+            ->whereNull('date_fin')
+            ->whereNotNull('date_expiration')
+            ->where('date_expiration', '<=', now());
+
+        if ($salonId !== null) {
+            $query->where('salon_id', $salonId);
+        }
+
+        $sanctions = $query->get();
+
+        foreach ($sanctions as $sanction) {
+            $sanction->lever();
+        }
     }
 }

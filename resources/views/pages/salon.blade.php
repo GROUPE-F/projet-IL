@@ -249,6 +249,53 @@
         cursor: pointer;
     }
 
+    /* Présentation des durées d'exclusion. */
+    #dureesRapides {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+        margin: 15px 0 20px;
+    }
+
+    #dureesRapides button {
+        min-height: 42px;
+        padding: 9px;
+        color: white;
+        background: #353e52;
+        border: 1px solid #59647d;
+        border-radius: 7px;
+        cursor: pointer;
+    }
+
+    #dureesRapides button:hover {
+        background: #554a91;
+        border-color: #a99cff;
+    }
+
+    #dureesRapides button.active {
+        background: #554a91;
+        border: 2px solid #a99cff;
+        color: #ffffff;
+        font-weight: bold;
+    }
+
+    #dureeSelectionnee {
+        color: #a99cff;
+    }
+
+    #dureeExclusion {
+        display: block;
+        width: 100%;
+        margin: 18px 0;
+        accent-color: #8b7cff;
+        cursor: pointer;
+    }
+
+    #confirmerExclusion {
+        width: 100%;
+        margin-top: 10px;
+    }
+
     @media (max-width: 850px) {
         .salon-grid { grid-template-columns: 1fr; }
         .salon-page { padding: 12px; }
@@ -467,6 +514,48 @@
                         </div>
                     </div>
                 </div>
+                <div id="exclusionModal" class="sanctions-modal">
+                    <div class="sanctions-modal-content" role="dialog" aria-modal="true" aria-labelledby="exclusionTitle">
+                        <div class="sanctions-modal-header">
+                            <h2 id="exclusionTitle">Exclure un participant</h2>
+                            <button type="button" id="annulerExclusion" class="sanctions-close-button">
+                                Annuler
+                            </button>
+                        </div>
+
+                        <p>Choisissez la durée de l'exclusion :</p>
+
+                        <div id="dureesRapides">
+                            <button type="button" data-duree="5">5 minutes</button>
+                            <button type="button" data-duree="15">15 minutes</button>
+                            <button type="button" data-duree="60">1 heure</button>
+                            <button type="button" data-duree="1440">24 heures</button>
+                            <button type="button" data-duree="4320">3 jours</button>
+                            <button type="button" data-duree="7200">5 jours</button>
+                            <button type="button" data-duree="10080">7 jours</button>
+                        </div>
+
+                        <p>
+                            Ou choisissez une durée personnalisée :
+                            <strong id="dureeSelectionnee">30 minutes</strong>
+                        </p>
+
+                        <input
+                            type="range"
+                            id="dureeExclusion"
+                            min="30"
+                            max="10080"
+                            step="5"
+                            value="30"
+                        >
+
+                        <div>
+                            <button type="button" id="confirmerExclusion" class="action-button">
+                                Confirmer l'exclusion
+                            </button>
+                        </div>
+                    </div>
+                </div>
             </section>
 
             <section class="panel" id="management">
@@ -554,6 +643,41 @@
     const voirSanctionsButton = participantContextMenu.querySelector('[data-action="sanctions"]');
     const sanctionsModal = document.getElementById('sanctionsModal');
     const closeSanctionsModalButton = document.getElementById('closeSanctionsModal');
+    const exclusionModal = document.getElementById('exclusionModal');
+    const annulerExclusionButton = document.getElementById('annulerExclusion');
+    const confirmerExclusionButton = document.getElementById('confirmerExclusion');
+    const dureeExclusionSlider = document.getElementById('dureeExclusion');
+    const dureeSelectionnee = document.getElementById('dureeSelectionnee');
+    const dureesRapides = document.getElementById('dureesRapides');
+
+    let dureeChoisie = 30;
+
+    function formaterDuree(minutes) {
+        if (minutes < 60) {
+            return `${minutes} minute${minutes > 1 ? 's' : ''}`;
+        }
+
+        if (minutes < 1440) {
+            const heures = minutes / 60;
+            return `${heures} heure${heures > 1 ? 's' : ''}`;
+        }
+
+        const jours = minutes / 1440;
+        return `${jours} jour${jours > 1 ? 's' : ''}`;
+    }
+
+    function actualiserDureeSelectionnee() {
+        dureeSelectionnee.textContent = formaterDuree(dureeChoisie);
+    }
+
+    function actualiserChoixRapide() {
+        dureesRapides.querySelectorAll('button[data-duree]').forEach(bouton => {
+            bouton.classList.toggle(
+                'active',
+                Number(bouton.dataset.duree) === dureeChoisie
+            );
+        });
+    }
 
     let participantSelectionne = null;
     let peutSupprimerMessages = false;
@@ -611,8 +735,14 @@
                 pseudo.textContent = sanction.pseudo || 'Utilisateur';
 
                 const details = document.createElement('p');
+
+                const expiration = sanction.date_expiration
+                    ? new Date(sanction.date_expiration).toLocaleString('fr-FR')
+                    : null;
+
                 details.textContent =
-                    `${sanction.type} — ${sanction.motif || 'Aucun motif'} — ${sanction.date || ''}`;
+                    `${sanction.type} — ${sanction.motif || 'Aucun motif'} — ${sanction.date || ''}` +
+                    (expiration ? ` — Fin prévue : ${expiration}` : '');
 
                 const boutonLever = document.createElement('button');
                 boutonLever.type = 'button';
@@ -831,6 +961,8 @@
                 ligne.dataset.participantMuet = personne.muet ? '1' : '0';
                 ligne.dataset.participantPseudo = personne.pseudo || 'Utilisateur';
                 ligne.dataset.participantInvite = personne.est_invite ? '1' : '0';
+                ligne.dataset.participantBanni = personne.banni ? '1' : '0';
+                ligne.dataset.participantExclu = personne.exclu ? '1' : '0';
 
                 const avatar = document.createElement('div');
                 avatar.className = 'avatar';
@@ -849,9 +981,15 @@
 
                 const statut = document.createElement('div');
                 statut.className = 'participant-status';
-                statut.textContent = personne.muet
-                    ? '🔇 En sourdine'
-                    : '● Connecté';
+                if (personne.banni) {
+                    statut.textContent = '⛔ Banni';
+                } else if (personne.exclu) {
+                    statut.textContent = '🚫 Exclu';
+                } else if (personne.muet) {
+                    statut.textContent = '🔇 En sourdine';
+                } else {
+                    statut.textContent = '● Connecté';
+                }
 
                 if (personne.est_invite) {
                     statut.textContent += ' · Invité';
@@ -947,12 +1085,14 @@
         );
 
         const cibleEstMembre = ligne.dataset.participantRole === 'MEMBRE';
+        const cibleEstSanctionnee =
+            ligne.dataset.participantBanni === '1' ||
+            ligne.dataset.participantExclu === '1';
 
-        participantContextMenu.querySelectorAll(
-            '[data-action="muet"], [data-action="exclure"], [data-action="bannir"], [data-action="sanctions"]'
-        ).forEach(bouton => {
-            bouton.hidden = !cibleEstMembre;
-        });
+        mettreEnSourdineButton.hidden = !cibleEstMembre || cibleEstSanctionnee;
+        exclureParticipantButton.hidden = !cibleEstMembre || cibleEstSanctionnee;
+        bannirParticipantButton.hidden = !cibleEstMembre || cibleEstSanctionnee;
+        voirSanctionsButton.hidden = !cibleEstMembre;
 
         event.preventDefault();
 
@@ -996,12 +1136,14 @@
         );
 
         const cibleEstMembre = ligne.dataset.participantRole === 'MEMBRE';
+        const cibleEstSanctionnee =
+            ligne.dataset.participantBanni === '1' ||
+            ligne.dataset.participantExclu === '1';
 
-        participantContextMenu.querySelectorAll(
-            '[data-action="muet"], [data-action="exclure"], [data-action="bannir"], [data-action="sanctions"]'
-        ).forEach(bouton => {
-            bouton.hidden = !cibleEstMembre;
-        });
+        mettreEnSourdineButton.hidden = !cibleEstMembre || cibleEstSanctionnee;
+        exclureParticipantButton.hidden = !cibleEstMembre || cibleEstSanctionnee;
+        bannirParticipantButton.hidden = !cibleEstMembre || cibleEstSanctionnee;
+        voirSanctionsButton.hidden = !cibleEstMembre;
 
         event.stopPropagation();
 
@@ -1027,9 +1169,58 @@
 
         if (
             !participantContextMenu.contains(event.target) &&
-            !sanctionsModal.contains(event.target)
+            !sanctionsModal.contains(event.target) &&
+            !exclusionModal.contains(event.target)
         ) {
             participantContextMenu.style.display = 'none';
+            participantSelectionne = null;
+        }
+    });
+
+    // Gérer les choix de durée d'exclusion.
+    dureesRapides.addEventListener('click', event => {
+        const bouton = event.target.closest('button[data-duree]');
+
+        if (!bouton) return;
+
+        dureeChoisie = Number(bouton.dataset.duree);
+        dureeExclusionSlider.value = Math.max(30, dureeChoisie);
+
+        actualiserDureeSelectionnee();
+        actualiserChoixRapide();
+    });
+
+    // Gérer la durée personnalisée avec le curseur.
+    dureeExclusionSlider.addEventListener('input', () => {
+        dureeChoisie = Number(dureeExclusionSlider.value);
+        actualiserDureeSelectionnee();
+        actualiserChoixRapide();
+    });
+
+    // Ouvrir la fenêtre de choix de durée d'exclusion.
+    exclureParticipantButton.addEventListener('click', () => {
+        if (!participantSelectionne) return;
+
+        participantContextMenu.style.display = 'none';
+
+        dureeChoisie = 30;
+        dureeExclusionSlider.value = 30;
+        actualiserDureeSelectionnee();
+        actualiserChoixRapide();
+
+        exclusionModal.style.display = 'flex';
+    });
+
+    // Fermer la fenêtre avec le bouton Annuler.
+    annulerExclusionButton.addEventListener('click', () => {
+        exclusionModal.style.display = 'none';
+        participantSelectionne = null;
+    });
+
+    // Fermer la fenêtre en cliquant sur l'arrière-plan.
+    exclusionModal.addEventListener('click', event => {
+        if (event.target === exclusionModal) {
+            exclusionModal.style.display = 'none';
             participantSelectionne = null;
         }
     });
@@ -1215,14 +1406,16 @@
 
     // Mettre le participant sélectionné en sourdine.
     mettreEnSourdineButton.addEventListener('click', async () => {
-        if (!participantSelectionne) return;
+        const motif = prompt('Indiquez le motif de la mise en sourdine (facultatif) :');
+
+        if (motif === null) return;
 
         if (!confirm('Voulez-vous vraiment mettre ce membre en sourdine ?')) {
             participantContextMenu.style.display = 'none';
             participantSelectionne = null;
             return;
         }
-
+        
         try {
             const response = await fetch(
                 `${moderationUrl}/muet/${encodeURIComponent(participantSelectionne)}`,
@@ -1230,8 +1423,10 @@
                     method: 'POST',
                     headers: {
                         'X-CSRF-TOKEN': csrfToken,
-                        'Accept': 'application/json'
+                        'Accept': 'application/json',
+                        'Content-Type': 'application/json'
                     },
+                    body: JSON.stringify({ motif: motif.trim() }),
                     credentials: 'same-origin'
                 }
             );
@@ -1251,15 +1446,21 @@
         }
     });
 
-    // Exclure le participant sélectionné du salon.
-    exclureParticipantButton.addEventListener('click', async () => {
+    // Confirmer l'exclusion du participant sélectionné.
+    confirmerExclusionButton.addEventListener('click', async () => {
         if (!participantSelectionne) return;
 
-        if (!confirm('Voulez-vous vraiment exclure ce membre du salon ?')) {
-            participantContextMenu.style.display = 'none';
-            participantSelectionne = null;
+        const motif = prompt('Indiquez le motif de l’exclusion (facultatif) :');
+
+        if (motif === null) return;
+
+        if (!confirm(
+            `Voulez-vous vraiment exclure ce membre pendant ${formaterDuree(dureeChoisie)} ?`
+        )) {
             return;
         }
+
+        confirmerExclusionButton.disabled = true;
 
         try {
             const response = await fetch(
@@ -1268,8 +1469,13 @@
                     method: 'POST',
                     headers: {
                         'X-CSRF-TOKEN': csrfToken,
-                        'Accept': 'application/json'
+                        'Accept': 'application/json',
+                        'Content-Type': 'application/json'
                     },
+                    body: JSON.stringify({
+                        motif: motif.trim(),
+                        duree_minutes: dureeChoisie
+                    }),
                     credentials: 'same-origin'
                 }
             );
@@ -1278,7 +1484,7 @@
                 throw new Error(`Erreur HTTP ${response.status}`);
             }
 
-            participantContextMenu.style.display = 'none';
+            exclusionModal.style.display = 'none';
             participantSelectionne = null;
 
             await chargerParticipants();
@@ -1286,12 +1492,18 @@
         } catch (error) {
             console.error('Erreur lors de l’exclusion :', error);
             alert('Impossible d’exclure ce membre du salon.');
+        } finally {
+            confirmerExclusionButton.disabled = false;
         }
     });
 
     // Bannir le participant sélectionné du salon.
     bannirParticipantButton.addEventListener('click', async () => {
         if (!participantSelectionne) return;
+
+        const motif = prompt('Indiquez le motif du bannissement (facultatif) :');
+
+        if (motif === null) return;
 
         if (!confirm('Voulez-vous vraiment bannir ce membre du salon ?')) {
             participantContextMenu.style.display = 'none';
@@ -1306,8 +1518,10 @@
                     method: 'POST',
                     headers: {
                         'X-CSRF-TOKEN': csrfToken,
-                        'Accept': 'application/json'
+                        'Accept': 'application/json',
+                        'Content-Type': 'application/json'
                     },
+                    body: JSON.stringify({ motif: motif.trim() }),
                     credentials: 'same-origin'
                 }
             );
