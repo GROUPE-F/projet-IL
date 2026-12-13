@@ -40,12 +40,12 @@ export function demarrerSync(url, csrf) {
             .then(r => (r.ok ? r.json() : null))
             .then(etat => {
                 if (!etat) return;
+                const p = lecteur();
                 if (etat.etat !== dernierEtat) {
                     dernierEtat = etat.etat;
                     appliquer(etat);
-                } else if (etat.etat === 'lecture') {
-                    const p = lecteur();
-                    if (p && Math.abs(p.getCurrentTime() - etat.position) > 3) appliquer(etat);
+                } else if (p && Math.abs(p.getCurrentTime() - etat.position) > 2) {
+                    appliquer(etat);
                 }
             });
     }
@@ -55,8 +55,16 @@ export function demarrerSync(url, csrf) {
         if (p && p.addEventListener) {
             clearInterval(attente);
             p.addEventListener('onStateChange', surChangement);
+
+            let derniere = p.getCurrentTime();
+            setInterval(() => {
+                const t = p.getCurrentTime();
+                if (p.getPlayerState() === 2 && Math.abs(t - derniere) > 1) envoyer('seek');
+                derniere = t;
+            }, 1000);
+
             interroger();
-            setInterval(interroger, 2000);
+            setInterval(interroger, 1000);
         }
     }, 500);
 }
