@@ -71,20 +71,13 @@ class ExclusionTest extends TestCase
             'Test exclusion temporaire',
             $sanction->motif
         );
-        $dateApresExclusion = now();
 
-        $this->assertTrue(
-        $sanction->date_expiration->greaterThanOrEqualTo(
-            $dateAvantExclusion->copy()->addMinutes(5)
-        )
+        $this->assertEqualsWithDelta(
+            300,
+            $dateAvantExclusion->diffInSeconds($sanction->date_expiration),
+            2
         );
 
-        $this->assertTrue(
-        $sanction->date_expiration->lessThanOrEqualTo(
-            $dateApresExclusion->copy()->addMinutes(5)
-        )
-        );
-        
         // Le membre exclu ne peut plus acceder au salon
         $this->actingAs($membre);
 
