@@ -603,3 +603,43 @@ a {
         padding: 25px 20px;
     }
 }
+
+/* Lecteur video YouTube */
+
+#formulaire-video {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 15px;
+    flex-wrap: wrap;
+}
+
+#lien-video {
+    flex: 1;
+    min-width: 0;
+    padding: 12px;
+    color: white;
+    background: #252a38;
+    border: 1px solid #444;
+    border-radius: 8px;
+}
+
+#formulaire-video button {
+    background: #7961e9;
+    color: white;
+    padding: 12px 18px;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+#formulaire-video button:hover {
+    background: #6550cc;
+}
+
+.video-salon-frame {
+    overflow: hidden;
+}
+
+#info-video {
+    color: white;
+    margin-bottom: 10px;
+}

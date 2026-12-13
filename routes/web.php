@@ -212,3 +212,44 @@ Route::post('/salon/{code}/message/{id}/supprimer', function (Request $request, 
 
     return response()->json(['ok' => true]);
 });
+
+// Changer la video YouTube du salon
+Route::post('/salon/{code}/video/source', function (Request $request, $code) use ($verifierAcces) {
+
+    [$utilisateur, $salon, $participant] = $verifierAcces($request, $code);
+
+    if (!in_array($participant->role, ['ADMIN', 'MODERATEUR'])) {
+        abort(403, 'Vous ne pouvez pas changer la video.');
+    }
+
+    $request->validate([
+        'video_id' => ['required', 'string', 'regex:/^[a-zA-Z0-9_-]{11}$/D'],
+    ]);
+
+    Cache::put(
+        'salon.' . $salon->code . '.video.source',
+        $request->video_id,
+        now()->addHours(6)
+    );
+
+    // Reinitialiser la lecture pour la nouvelle video
+    Cache::put('salon.' . $salon->code . '.video', [
+        'etat' => 'pause',
+        'position' => 0,
+        'maj' => now()->timestamp,
+    ], now()->addHours(6));
+
+    return response()->json(['ok' => true]);
+});
+
+// Recuperer la video actuelle du salon
+Route::get('/salon/{code}/video/source', function (Request $request, $code) use ($verifierAcces) {
+
+    [$utilisateur, $salon] = $verifierAcces($request, $code);
+
+    $video = Cache::get('salon.' . $salon->code . '.video.source');
+
+    return response()->json([
+        'video_id' => $video
+    ]);
+});
