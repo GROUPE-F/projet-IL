@@ -55,18 +55,13 @@ class InvitationController extends Controller
             'date_expiration' => $invitation->date_expiration,
         ]);
     }
-
+    
     // Afficher une invitation
     public function afficher(Request $request, $token)
     {
         $utilisateur = $request->user();
 
-        if (!$utilisateur) {
-            abort(401);
-        }
-
-        $invitation = Invitation::where('token', $token)
-            ->firstOrFail();
+        $invitation = Invitation::where('token', $token)->firstOrFail();
 
         if (!$invitation->estValide()) {
             abort(403);
@@ -74,22 +69,24 @@ class InvitationController extends Controller
 
         $salon = $invitation->salon;
 
-        if ($utilisateur->est_invite && $salon->visibilite === 'PRIVE') {
-            abort(403);
-        }
-
         if (!$salon->actif) {
             abort(403);
         }
 
-        // Rechercher la participation de l'utilisateur
-        $participant = Participation::where('salon_id', $salon->id)
-            ->where('utilisateur_id', $utilisateur->id)
-            ->first();
+        // Les visiteurs non connectés peuvent consulter l'invitation.
+        if ($utilisateur) {
+            if ($utilisateur->est_invite && $salon->visibilite === 'PRIVE') {
+                abort(403);
+            }
 
-        // Refuser l'affichage si l'utilisateur est banni
-        if ($participant && $participant->banni) {
-            abort(403);
+            // Vérifier si l'utilisateur est déjà banni du salon.
+            $participant = Participation::where('salon_id', $salon->id)
+                ->where('utilisateur_id', $utilisateur->id)
+                ->first();
+
+            if ($participant && $participant->banni) {
+                abort(403);
+            }
         }
 
         return view('invitation-test', [
@@ -104,7 +101,10 @@ class InvitationController extends Controller
         $utilisateur = $request->user();
 
         if (!$utilisateur) {
-            abort(401);
+            $request->session()->put('invitation_en_attente', $token);
+
+            return redirect()->route('login.form')
+                ->with('message', 'Connectez-vous pour rejoindre ce salon.');
         }
 
         return DB::transaction(function () use ($request, $token, $utilisateur) {

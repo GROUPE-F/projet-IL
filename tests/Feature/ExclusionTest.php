@@ -13,7 +13,7 @@ class ExclusionTest extends TestCase
 {
     use DatabaseTransactions;
 
-    public function test_exclusion()
+    public function test_exclusion_expire_apres_la_duree_prevue()
     {
         // Creer deux utilisateurs
         $admin = User::factory()->create();
@@ -29,7 +29,8 @@ class ExclusionTest extends TestCase
         Participation::ajouterCreateur($admin->id, $salon->id);
 
         $participant = Participation::ajouterMembre(
-            $membre->id, $salon->id
+            $membre->id,
+            $salon->id
         );
 
         $url = '/salon/'.$salon->code;
@@ -37,13 +38,22 @@ class ExclusionTest extends TestCase
         // Un membre ne peut pas exclure
         $this->actingAs($membre);
 
-        $reponse = $this->post($url.'/exclure/'.$admin->id);
+        $reponse = $this->post($url.'/exclure/'.$admin->id, [
+            'duree_minutes' => 5,
+        ]);
+
         $reponse->assertStatus(403);
 
-        // L'administrateur peut exclure
+        // L'administrateur exclut le membre pendant 5 minutes
         $this->actingAs($admin);
 
-        $reponse = $this->post($url.'/exclure/'.$membre->id);
+        $dateAvantExclusion = now();
+
+        $reponse = $this->post($url.'/exclure/'.$membre->id, [
+            'duree_minutes' => 5,
+            'motif' => 'Test exclusion temporaire',
+        ]);
+
         $reponse->assertStatus(200);
 
         // Verifier l'exclusion
@@ -57,6 +67,16 @@ class ExclusionTest extends TestCase
             ->firstOrFail();
 
         $this->assertNull($sanction->date_fin);
+        $this->assertEquals(
+            'Test exclusion temporaire',
+            $sanction->motif
+        );
+
+        $this->assertEqualsWithDelta(
+            300,
+            $dateAvantExclusion->diffInSeconds($sanction->date_expiration),
+            2
+        );
 
         // Le membre exclu ne peut plus acceder au salon
         $this->actingAs($membre);
@@ -64,7 +84,20 @@ class ExclusionTest extends TestCase
         $reponse = $this->get($url);
         $reponse->assertStatus(403);
 
-        // Le membre rejoint a nouveau le salon
+        // Il ne peut pas rejoindre avant la fin des 5 minutes
+        $reponse = $this->post($url.'/rejoindre');
+        $reponse->assertStatus(403);
+
+        $participant->refresh();
+        $this->assertTrue($participant->exclu);
+
+        $sanction->refresh();
+        $this->assertNull($sanction->date_fin);
+
+        // Avancer le temps au-dela de la date d'expiration
+        $this->travel(6)->minutes();
+
+        // Le membre peut maintenant rejoindre le salon
         $reponse = $this->post($url.'/rejoindre');
         $reponse->assertRedirect($url);
 

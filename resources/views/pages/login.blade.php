@@ -24,6 +24,12 @@
                 </div>
             @endif
 
+            @if (session('message'))
+                <div class="alert alert-info">
+                    {{ session('message') }}
+                </div>
+            @endif
+
             <form method="POST" action="{{ route('login.submit') }}">
                 @csrf
 

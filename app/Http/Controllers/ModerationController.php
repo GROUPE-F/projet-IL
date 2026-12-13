@@ -70,9 +70,53 @@ class ModerationController extends Controller
         return $membre->unsetRelation('utilisateur');
     }
 
+    // Rétrograder un modérateur en membre
+    public function retrograderMembre(Request $request, $code, $id)
+    {
+        $utilisateur = $request->user();
+
+        if (!$utilisateur) {
+            return response('Vous devez vous connecter.', 401);
+        }
+
+        $salon = Salon::where('code', $code)->firstOrFail();
+
+        if (!$salon->actif) {
+            return response('Ce salon est fermé.', 403);
+        }
+
+        $admin = Participation::where('salon_id', $salon->id)
+            ->where('utilisateur_id', $utilisateur->id)
+            ->first();
+
+        if (!$admin || $admin->role !== 'ADMIN' || !$admin->peutModerer()) {
+            return response('Action non autorisée.', 403);
+        }
+
+        $this->verifierAccesPrive($request, $salon, $admin);
+
+        $moderateur = Participation::where('salon_id', $salon->id)
+            ->where('utilisateur_id', $id)
+            ->firstOrFail();
+
+        if ($moderateur->role !== 'MODERATEUR') {
+            return response('Action impossible.', 403);
+        }
+
+        $moderateur->changerRole('MEMBRE');
+
+        return $moderateur->unsetRelation('utilisateur');
+    }
+
     // Bannir un participant
     public function bannir(Request $request, $code, $id)
     {
+        $request->validate([
+            'motif' => 'nullable|string|max:255',
+        ]);
+
+        $motif = trim($request->input('motif', '')) ?: 'Aucun motif';
+
         $utilisateur = $request->user();
 
         if (!$utilisateur) {
@@ -113,7 +157,7 @@ class ModerationController extends Controller
 
         $sanction = new Sanction([
             'type' => 'BANNISSEMENT',
-            'motif' => 'Non-respect des regles',
+            'motif' => $motif,
             'salon_id' => $salon->id,
             'utilisateur_id' => $membre->utilisateur_id,
             'auteur_id' => $utilisateur->id,
@@ -127,6 +171,12 @@ class ModerationController extends Controller
     // Rendre un participant muet
     public function rendreMuet(Request $request, $code, $id)
     {
+        $request->validate([
+            'motif' => 'nullable|string|max:255',
+        ]);
+
+        $motif = trim($request->input('motif', '')) ?: 'Aucun motif';
+
         $utilisateur = $request->user();
 
         if (!$utilisateur) {
@@ -167,7 +217,7 @@ class ModerationController extends Controller
 
         $sanction = new Sanction([
             'type' => 'MUTE',
-            'motif' => 'Message inapproprie',
+            'motif' => $motif,
             'salon_id' => $salon->id,
             'utilisateur_id' => $membre->utilisateur_id,
             'auteur_id' => $utilisateur->id,
@@ -181,6 +231,32 @@ class ModerationController extends Controller
     // Exclure un participant
     public function exclure(Request $request, $code, $id)
     {
+        $request->validate([
+            'motif' => 'nullable|string|max:255',
+            'duree_minutes' => [
+                'required',
+                'integer',
+                function ($attribute, $value, $fail) {
+                    $duree = (int) $value;
+
+                    $choixRapides = [5, 15, 60, 1440, 4320, 7200, 10080];
+
+                    if (
+                        !in_array($duree, $choixRapides, true)
+                        && ($duree < 30 || $duree > 10080 || $duree % 5 !== 0)
+                    ) {
+                        $fail('La durée choisie est invalide.');
+                    }
+                },
+            ],
+        ]);
+
+        $motif = trim($request->input('motif', '')) ?: 'Aucun motif';
+
+        $dateExpiration = now()->addMinutes(
+            (int) $request->input('duree_minutes')
+        );
+
         $utilisateur = $request->user();
 
         if (!$utilisateur) {
@@ -221,7 +297,8 @@ class ModerationController extends Controller
 
         $sanction = new Sanction([
             'type' => 'EXCLUSION',
-            'motif' => 'Non-respect des regles',
+            'motif' => $motif,
+            'date_expiration' => $dateExpiration,
             'salon_id' => $salon->id,
             'utilisateur_id' => $id,
             'auteur_id' => $utilisateur->id,
@@ -312,6 +389,7 @@ class ModerationController extends Controller
         }
 
         $this->verifierAccesPrive($request, $salon, $participant);
+        Sanction::levererExclusionsExpirees($salon->id);
 
         // Recuperer les sanctions actives
         $sanctions = Sanction::where('salon_id', $salon->id)
@@ -336,7 +414,8 @@ class ModerationController extends Controller
                 'pseudo' => $sanction->utilisateur->name,
                 'type' => $sanction->type,
                 'motif' => $sanction->motif,
-                'date' => $sanction->date
+                'date' => $sanction->date,
+                'date_expiration' => $sanction->date_expiration
             ];
         }
 

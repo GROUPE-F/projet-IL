@@ -23,6 +23,12 @@ class AuthController extends Controller
 
             $request->session()->regenerate();
 
+            $tokenInvitation = $request->session()->pull('invitation_en_attente');
+
+            if ($tokenInvitation) {
+                return redirect('/invitation/' . $tokenInvitation);
+            }
+
             return redirect()->route('home');
         }
 
@@ -50,6 +56,12 @@ class AuthController extends Controller
         Auth::login($utilisateur);
 
         $request->session()->regenerate();
+
+        $tokenInvitation = $request->session()->pull('invitation_en_attente');
+
+        if ($tokenInvitation) {
+            return redirect('/invitation/' . $tokenInvitation);
+        }
 
         return redirect()->route('home');
     }
@@ -81,6 +93,12 @@ class AuthController extends Controller
         Auth::login($utilisateur);
 
         $request->session()->regenerate();
+
+        $tokenInvitation = $request->session()->pull('invitation_en_attente');
+
+        if ($tokenInvitation) {
+            return redirect('/invitation/' . $tokenInvitation);
+        }
 
         return redirect()->route('home');
     }

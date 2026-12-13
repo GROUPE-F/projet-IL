@@ -22,6 +22,8 @@ class SalonController extends Controller
 
         $salon = Salon::where('code', $code)->firstOrFail();
 
+        Sanction::levererExclusionsExpirees($salon->id);
+
         if ($utilisateur->est_invite && $salon->visibilite === 'PRIVE') {
             return response("Un invite ne peut pas acceder a un salon prive.", 403);
         }
@@ -75,6 +77,8 @@ class SalonController extends Controller
 
         $salon = Salon::where('code', $code)->firstOrFail();
 
+        Sanction::levererExclusionsExpirees($salon->id);
+
         if ($utilisateur->est_invite && $salon->visibilite === 'PRIVE') {
             return response("Un invite ne peut pas acceder a un salon prive.", 403);
         }
@@ -91,6 +95,10 @@ class SalonController extends Controller
             return response('Vous êtes banni de ce salon.', 403);
         }
 
+        if ($participant && $participant->exclu) {
+            return response('Vous êtes exclu de ce salon.', 403);
+        }
+
         if ($salon->visibilite === 'PRIVE') {
 
             $motDePasse = $request->post('mot_de_passe');
@@ -102,18 +110,6 @@ class SalonController extends Controller
             if (!Hash::check($motDePasse, $salon->mot_de_passe)) {
                 return response('Mot de passe incorrect.', 403);
             }
-        }
-
-        // Lever l'exclusion si le participant revient
-        if ($participant && $participant->exclu) {
-
-            $sanction = Sanction::where('salon_id', $salon->id)
-                ->where('utilisateur_id', $utilisateur->id)
-                ->where('type', 'EXCLUSION')
-                ->whereNull('date_fin')
-                ->firstOrFail();
-
-            $sanction->lever();
         }
 
         $salon->ajouterParticipant($utilisateur->id);
@@ -293,20 +289,24 @@ class SalonController extends Controller
         }
 
         $participants = Participation::where('salon_id', $salon->id)
-            ->where('present', true)
-            ->where('banni', false)
-            ->where('exclu', false)
+            ->where(function ($query) {
+                $query->where('present', true)
+                    ->orWhere('banni', true)
+                    ->orWhere('exclu', true);
+            })
             ->get();
 
         $liste = [];
 
         foreach ($participants as $personne) {
-
             $liste[] = [
                 'id' => $personne->utilisateur_id,
                 'pseudo' => $personne->utilisateur->name,
                 'role' => $personne->role,
                 'muet' => $personne->muet,
+                'banni' => $personne->banni,
+                'exclu' => $personne->exclu,
+                'present' => $personne->present,
                 'est_invite' => $personne->utilisateur->est_invite
             ];
         }

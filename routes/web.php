@@ -63,6 +63,7 @@ Route::post('/invitation/{token}', [InvitationController::class, 'utiliser']);
 
 // Gestion de la moderation
 Route::post('/salon/{code}/moderateur/{id}', [ModerationController::class, 'nommerModerateur']);
+Route::post('/salon/{code}/membre/{id}', [ModerationController::class, 'retrograderMembre']);
 Route::post('/salon/{code}/bannir/{id}', [ModerationController::class, 'bannir']);
 Route::post('/salon/{code}/muet/{id}', [ModerationController::class, 'rendreMuet']);
 Route::post('/salon/{code}/exclure/{id}', [ModerationController::class, 'exclure']);
