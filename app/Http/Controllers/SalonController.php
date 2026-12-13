@@ -299,7 +299,6 @@ class SalonController extends Controller
         $liste = [];
 
         foreach ($participants as $personne) {
-
             $liste[] = [
                 'id' => $personne->utilisateur_id,
                 'pseudo' => $personne->utilisateur->name,
@@ -310,10 +309,10 @@ class SalonController extends Controller
                 'present' => $personne->present,
                 'est_invite' => $personne->utilisateur->est_invite
             ];
+        }
 
         return response()->json($liste);
     }
-}
 
     // Sauvegarder un salon
     public function sauvegarder(Request $request, $code)
