@@ -14,6 +14,7 @@
 <div class="video-frame video-salon-frame">
     <div id="lecteur-youtube"
          data-url="{{ url('/salon/'.$salon->code.'/video/source') }}"
+	 data-url-video="{{ url('/salon/'.$salon->code.'/video') }}"
          data-csrf="{{ csrf_token() }}">
     </div>
 </div>
