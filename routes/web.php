@@ -176,7 +176,7 @@ Route::get('/salon/{code}/messages', function (Request $request, $code) use ($ve
         ->with('utilisateur:id,name')
         ->orderBy('id', 'desc')
         ->limit(50)
-        ->get(['id', 'utilisateur_id', 'contenu', 'date_envoi'])
+        ->get(['messages.id', 'messages.utilisateur_id', 'users.name as auteur', 'messages.contenu', 'messages.date_envoi'])
         ->reverse()
         ->values()
         ->map(function ($message) {
